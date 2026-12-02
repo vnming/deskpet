@@ -145,3 +145,50 @@ function writePng(file, size) {
 
 writePng('resources/default-pet.png', 192)
 writePng('resources/tray.png', 32)
+
+// ---------- Âm thanh nhắc việc (WAV PCM 16-bit mono) ----------
+// Hai nốt chuông (E6 rồi B5) với hoạ âm và tắt dần theo hàm mũ.
+function writeChime(file) {
+  const rate = 22050
+  const notes = [
+    { start: 0, freq: 1318.5, length: 0.9 },
+    { start: 0.18, freq: 987.8, length: 1.1 }
+  ]
+  const total = Math.ceil(rate * 1.3)
+  const samples = new Float32Array(total)
+  for (const note of notes) {
+    const begin = Math.floor(note.start * rate)
+    const count = Math.floor(note.length * rate)
+    for (let i = 0; i < count && begin + i < total; i++) {
+      const t = i / rate
+      const envelope = Math.min(1, t / 0.005) * Math.exp(-t * 5)
+      const tone =
+        Math.sin(2 * Math.PI * note.freq * t) +
+        0.35 * Math.sin(2 * Math.PI * note.freq * 2 * t) +
+        0.12 * Math.sin(2 * Math.PI * note.freq * 3 * t)
+      samples[begin + i] += 0.32 * envelope * tone
+    }
+  }
+  const data = Buffer.alloc(total * 2)
+  for (let i = 0; i < total; i++) data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, samples[i])) * 32767), i * 2)
+  const header = Buffer.alloc(44)
+  header.write('RIFF', 0)
+  header.writeUInt32LE(36 + data.length, 4)
+  header.write('WAVE', 8)
+  header.write('fmt ', 12)
+  header.writeUInt32LE(16, 16)
+  header.writeUInt16LE(1, 20) // PCM
+  header.writeUInt16LE(1, 22) // mono
+  header.writeUInt32LE(rate, 24)
+  header.writeUInt32LE(rate * 2, 28)
+  header.writeUInt16LE(2, 32)
+  header.writeUInt16LE(16, 34)
+  header.write('data', 36)
+  header.writeUInt32LE(data.length, 40)
+  const path = resolve(root, file)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, Buffer.concat([header, data]))
+  console.log(`Đã ghi ${file} (${(data.length / 1024).toFixed(0)} KB)`)
+}
+
+writeChime('src/renderer/public/sounds/chime.wav')

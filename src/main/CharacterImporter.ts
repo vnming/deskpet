@@ -7,7 +7,7 @@ import { basename, extname, join, resolve, sep } from 'node:path'
 import { IMPORT_EXTENSIONS, IMPORT_MAX_BYTES, IMPORT_MAX_DIMENSION } from '../shared/constants'
 import type { ImportResult } from '../shared/ipc'
 import type { CharacterProfile } from '../shared/types'
-import { DEFAULT_ANCHOR } from './config/schema'
+import { DEFAULT_ANCHOR, DEFAULT_DIALOGUE } from './config/schema'
 
 /** Loại ảnh image-size nhận ra -> phần mở rộng hợp lệ. */
 const TYPE_TO_EXT: Record<string, (typeof IMPORT_EXTENSIONS)[number]> = {
@@ -83,7 +83,8 @@ export class CharacterImporter {
       flipped: false,
       anchor: { ...DEFAULT_ANCHOR },
       position: null,
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      dialogue: structuredClone(DEFAULT_DIALOGUE)
     }
   }
 

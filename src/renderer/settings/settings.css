@@ -79,7 +79,7 @@ h2 {
 /* ---------- Bố cục ---------- */
 .layout {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 220px 1fr;
   height: 100vh;
 }
 
@@ -133,7 +133,7 @@ h2 {
   padding: 0 16px 8px;
 }
 
-.list-header h2 {
+.list-header h3 {
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -287,7 +287,7 @@ h2 {
   flex-direction: column;
 }
 
-.detail-heading h2 {
+.detail-heading h3 {
   font-size: 18px;
   overflow-wrap: anywhere;
 }
@@ -548,4 +548,435 @@ select {
   .detail {
     flex-direction: column;
   }
+}
+
+/* ===================== Phase 3: điều hướng & các trang ===================== */
+h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.small {
+  font-size: 12px;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px;
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nav-item:hover {
+  background: var(--surface);
+}
+
+.nav-item.selected {
+  background: var(--surface);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.nav-label {
+  font-weight: 500;
+}
+
+.nav-hint {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.page-header h2 {
+  font-size: 20px;
+}
+
+.page-header p {
+  margin: 0;
+  max-width: 70ch;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.row-actions.wrap {
+  flex-wrap: wrap;
+}
+
+.notice-info {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+/* ---------- Trang nhân vật ---------- */
+.characters-page {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.list-card {
+  padding: 12px 0 4px;
+}
+
+.list-card .character-list ul {
+  padding-bottom: 8px;
+}
+
+@media (max-width: 960px) {
+  .characters-page {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Ô nhập chung ---------- */
+textarea,
+input[type='date'],
+input[type='time'],
+input[type='number'] {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+textarea {
+  width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.number-input {
+  width: 96px;
+}
+
+.inline-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-field select {
+  min-width: 160px;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.check input {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- Lời thoại ---------- */
+.dialogue-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.dialogue-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dialogue-group .field-label label {
+  font-weight: 500;
+}
+
+@media (max-width: 960px) {
+  .dialogue-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bubble-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 20px;
+  align-items: start;
+}
+
+.form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.color-row {
+  display: flex;
+  gap: 20px;
+}
+
+.color-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.color-field input[type='color'] {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+}
+
+.bubble-preview {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.bubble-sample {
+  position: relative;
+  max-width: 17em;
+  padding: 0.5em 0.8em;
+  border: 1.5px solid rgb(0 0 0 / 0.16);
+  border-radius: 14px;
+  line-height: 1.4;
+}
+
+.bubble-sample::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 7px);
+  bottom: -8px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  border: inherit;
+  border-top: none;
+  border-left: none;
+  transform: rotate(45deg);
+}
+
+@media (max-width: 960px) {
+  .bubble-editor {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Nhắc việc ---------- */
+.reminder-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reminder-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.reminder-row:first-child {
+  border-top: none;
+}
+
+.reminder-row.disabled .reminder-text {
+  color: var(--text-muted);
+}
+
+.reminder-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.reminder-text {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.switch-row.compact {
+  align-items: center;
+}
+
+.reminder-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.reminder-form input[type='text'] {
+  max-width: none;
+}
+
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: flex-end;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.form-problem {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+
+.segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.segmented button {
+  padding: 5px 14px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.segmented button.pressed {
+  background: var(--accent);
+  color: #fff;
+}
+
+.weekday-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  min-width: 42px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.chip.pressed {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+/* ---------- Pomodoro ---------- */
+.pomodoro-status {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.pomodoro-phase {
+  font-weight: 600;
+}
+
+.pomodoro-time {
+  justify-self: end;
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.pomodoro-status progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+
+.pomodoro-status .muted {
+  grid-column: 1 / -1;
+}
+
+.pomodoro-config {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+
+/* ---------- Không làm phiền ---------- */
+.dnd-active {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
 }

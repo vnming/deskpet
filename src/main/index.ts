@@ -1,7 +1,8 @@
 // Điểm vào main process: vòng đời app, single instance, nối các service lại với nhau.
 import { Menu, app } from 'electron'
 import { IPC } from '../shared/ipc'
-import type { AppSettings } from '../shared/types'
+import { SNOOZE_MINUTES } from '../shared/constants'
+import type { AppSettings, SettingsPatch } from '../shared/types'
 import { registerAssetScheme, installAssetProtocol } from './assetProtocol'
 import { AutoStart } from './AutoStart'
 import { CharacterImporter } from './CharacterImporter'
@@ -11,7 +12,9 @@ import { IdleWatcher } from './IdleWatcher'
 import { registerIpcHandlers } from './ipcHandlers'
 import { petContextMenuTemplate, type AppActions } from './menus'
 import { charactersRoot, resourcePath } from './paths'
-import { PetManager } from './PetManager'
+import { showNotification } from './notify'
+import { PetManager, isDoNotDisturb } from './PetManager'
+import { ReminderService } from './ReminderService'
 import { ScreenService } from './ScreenService'
 import { installNavigationGuards } from './security'
 import { SettingsWindow } from './SettingsWindow'
@@ -26,7 +29,13 @@ if (!app.requestSingleInstanceLock()) {
   registerAssetScheme()
   installNavigationGuards()
   app.setAppUserModelId('com.deskpet.app')
-  void app.whenReady().then(bootstrap)
+  app
+    .whenReady()
+    .then(bootstrap)
+    .catch((err: unknown) => {
+      console.error('[bootstrap] Khởi động thất bại:', err)
+      app.exit(1)
+    })
 }
 
 async function bootstrap(): Promise<void> {
@@ -62,15 +71,62 @@ async function bootstrap(): Promise<void> {
     },
     savePosition: (id, foot) => {
       if (!quitting) store.setCharacterPosition(id, foot)
+    },
+    markGreeted: (dateKey) => {
+      if (!quitting) store.updateSettings({ lastMorningGreeting: dateKey })
     }
   })
+
+  // ----- Nhắc việc -----
+  const reminders: ReminderService = new ReminderService(store, {
+    reminder: (reminder, late) => {
+      const text = late ? `(Trễ) ${reminder.text}` : reminder.text
+      const dnd = isDoNotDisturb(store.get().settings, Date.now())
+      // Không làm phiền: chỉ thông báo Windows, không hiện nhân vật/không phát âm thanh.
+      const shown =
+        !dnd &&
+        pets.say(text, {
+          kind: 'reminder',
+          actions: ['done', 'snooze'],
+          sound: reminder.sound,
+          sticky: true,
+          onClosed: (reason) => {
+            if (reason === 'snooze') reminders.snooze(reminder.id, SNOOZE_MINUTES)
+          }
+        })
+      // Không có nhân vật để nói thì luôn thông báo, để không lỡ lời nhắc.
+      if (reminder.notify || !shown) {
+        showNotification('DeskPet nhắc bạn', text, { silent: dnd || shown || !reminder.sound, icon: trayIcon })
+      }
+    },
+    pomodoro: (message) => {
+      const dnd = isDoNotDisturb(store.get().settings, Date.now())
+      const shown = !dnd && pets.say(message, { sound: true })
+      if (!shown) showNotification('Pomodoro', message, { silent: dnd, icon: trayIcon })
+    }
+  })
+
+  // ----- Không làm phiền: hẹn giờ tự tắt -----
+  let dndTimer: NodeJS.Timeout | null = null
+  const scheduleDndEnd = (settings: AppSettings): void => {
+    if (dndTimer) clearTimeout(dndTimer)
+    dndTimer = null
+    const until = settings.doNotDisturbUntil
+    if (until === null) return
+    const ms = until - Date.now()
+    if (ms <= 0) {
+      setImmediate(() => store.updateSettings({ doNotDisturbUntil: null }))
+    } else if (ms < 2 ** 31 - 1) {
+      dndTimer = setTimeout(() => store.updateSettings({ doNotDisturbUntil: null }), ms + 50)
+    }
+  }
 
   const idleWatcher = new IdleWatcher(
     () => store.get().settings.sleepAfterMinutes,
     (idle) => pets.setUserIdle(idle)
   )
 
-  const applySettings = (patch: Partial<AppSettings>): AppSettings => {
+  const applySettings = (patch: SettingsPatch): AppSettings => {
     if (patch.autoStart !== undefined) autoStart.apply(patch.autoStart)
     const next = store.updateSettings(patch)
     if (patch.sleepAfterMinutes !== undefined) idleWatcher.check()
@@ -85,6 +141,12 @@ async function bootstrap(): Promise<void> {
     applySettings,
     setActiveCharacter: (id) => store.setActiveCharacter(id),
     updateCharacter: (id, patch) => store.updateCharacter(id, patch),
+    pomodoro: (action) => {
+      if (action === 'start') reminders.pomodoroStart()
+      else if (action === 'stop') reminders.pomodoroStop()
+      else reminders.pomodoroSkip()
+    },
+    pomodoroStatus: () => reminders.pomodoroStatus(),
     openSettings: () => settingsWindow.open(),
     quit: () => app.quit()
   }
@@ -97,6 +159,7 @@ async function bootstrap(): Promise<void> {
     settingsWindow,
     importer,
     appInfo: { version: app.getVersion(), autoStartSupported: autoStart.supported },
+    reminders,
     applySettings,
     removeCharacter
   })
@@ -105,8 +168,11 @@ async function bootstrap(): Promise<void> {
     if (quitting) return
     pets.sync(config)
     tray.refresh(config)
+    scheduleDndEnd(config.settings)
     settingsWindow.send(IPC.settingsConfigChanged, config)
   })
+  // Làm mới menu khay mỗi 30 giây (thời gian còn lại của pomodoro / Không làm phiền).
+  const trayRefresh = setInterval(() => tray.refresh(store.get()), 30_000)
 
   app.on('second-instance', () => settingsWindow.open())
   // App sống dưới khay: đóng hết cửa sổ không thoát app.
@@ -118,6 +184,9 @@ async function bootstrap(): Promise<void> {
     quitting = true
     for (const [id, foot] of positions) store.setCharacterPosition(id, foot)
     idleWatcher.stop()
+    reminders.stop()
+    clearInterval(trayRefresh)
+    if (dndTimer) clearTimeout(dndTimer)
     pets.destroyAll()
     tray.destroy()
   })
@@ -125,6 +194,8 @@ async function bootstrap(): Promise<void> {
   const config = store.get()
   tray.create(config)
   pets.sync(config)
+  scheduleDndEnd(config.settings)
   idleWatcher.start()
+  reminders.start()
   if (store.readOnly) console.warn('[config] File cấu hình thuộc version mới hơn: chạy ở chế độ chỉ đọc.')
 }

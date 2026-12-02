@@ -61,7 +61,7 @@ export function CharacterDetail({ character, isActive, petVisible, onError }: Pr
 
       <div className="detail-form">
         <div className="detail-heading">
-          <h2 id="detail-title">{character.name}</h2>
+          <h3 id="detail-title">{character.name}</h3>
           <span className="muted">
             Ảnh gốc {character.naturalWidth}×{character.naturalHeight} px
           </span>

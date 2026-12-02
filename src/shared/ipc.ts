@@ -1,15 +1,32 @@
 // Định nghĩa kiểu cho toàn bộ IPC giữa main <-> renderer.
 // Mọi kênh đều khai báo ở đây để main, preload và renderer dùng chung một nguồn sự thật.
-import type { AppConfig, AppSettings, CharacterPatch, CharacterProfile, PetViewModel } from './types'
+import type {
+  AppConfig,
+  AppSettings,
+  BubbleCloseReason,
+  CharacterPatch,
+  CharacterProfile,
+  DialogueGroup,
+  PetLayout,
+  PetViewModel,
+  Reminder,
+  ReminderInput,
+  SettingsPatch,
+  SpeechRequest
+} from './types'
 
 export const IPC = {
   // pet -> main
   petGetView: 'pet:get-view',
   petSetIgnoreMouse: 'pet:set-ignore-mouse',
   petInput: 'pet:input',
+  petBubbleReady: 'pet:bubble-ready',
+  petBubbleClosed: 'pet:bubble-closed',
   // main -> pet
   petViewChanged: 'pet:view-changed',
   petEffect: 'pet:effect',
+  petSay: 'pet:say',
+  petLayout: 'pet:layout',
 
   // settings -> main
   settingsGetConfig: 'settings:get-config',
@@ -20,6 +37,11 @@ export const IPC = {
   settingsUpdateCharacter: 'settings:update-character',
   settingsPreviewScale: 'settings:preview-scale',
   settingsUpdateSettings: 'settings:update-settings',
+  settingsPreviewSpeech: 'settings:preview-speech',
+  settingsSaveReminder: 'settings:save-reminder',
+  settingsDeleteReminder: 'settings:delete-reminder',
+  settingsTestReminder: 'settings:test-reminder',
+  settingsPomodoro: 'settings:pomodoro',
   // main -> settings
   settingsConfigChanged: 'settings:config-changed'
 } as const
@@ -33,13 +55,22 @@ export interface InvokeMap {
   [IPC.settingsRemoveCharacter]: { req: { id: string }; res: void }
   [IPC.settingsSetActive]: { req: { id: string }; res: void }
   [IPC.settingsUpdateCharacter]: { req: { id: string; patch: CharacterPatch }; res: CharacterProfile }
-  [IPC.settingsUpdateSettings]: { req: Partial<AppSettings>; res: AppSettings }
+  [IPC.settingsUpdateSettings]: { req: SettingsPatch; res: AppSettings }
+  /** Trả về false nếu không có nhân vật nào đang hiện để nói. */
+  [IPC.settingsPreviewSpeech]: { req: PreviewSpeech; res: boolean }
+  /** id = null: tạo mới. */
+  [IPC.settingsSaveReminder]: { req: { id: string | null; input: ReminderInput }; res: Reminder }
+  [IPC.settingsDeleteReminder]: { req: { id: string }; res: void }
+  [IPC.settingsTestReminder]: { req: { id: string }; res: void }
+  [IPC.settingsPomodoro]: { req: { action: 'start' | 'stop' | 'skip' }; res: void }
 }
 
 /** Kênh một chiều renderer -> main (ipcRenderer.send / ipcMain.on). */
 export interface SendMap {
   [IPC.petSetIgnoreMouse]: { ignore: boolean }
   [IPC.petInput]: PetInput
+  [IPC.petBubbleReady]: { id: number; width: number; height: number }
+  [IPC.petBubbleClosed]: { id: number; reason: BubbleCloseReason }
   [IPC.settingsPreviewScale]: { id: string; scale: number }
 }
 
@@ -47,6 +78,8 @@ export interface SendMap {
 export interface EventMap {
   [IPC.petViewChanged]: PetViewModel
   [IPC.petEffect]: PetEffect
+  [IPC.petSay]: SpeechRequest
+  [IPC.petLayout]: PetLayout
   [IPC.settingsConfigChanged]: AppConfig
 }
 
@@ -59,6 +92,9 @@ export type PetInput =
 
 /** Hiệu ứng một lần (không phải trạng thái kéo dài), main gửi xuống renderer. */
 export type PetEffect = { type: 'landed'; speed: number } | { type: 'talk' }
+
+/** Xem thử lời thoại từ Settings: một câu cụ thể, hoặc câu ngẫu nhiên trong một nhóm. */
+export type PreviewSpeech = { text: string } | { group: DialogueGroup }
 
 export interface AppInfo {
   version: string

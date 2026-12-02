@@ -2,10 +2,11 @@
 
 Desktop pet cho Windows 10/11: nhân vật từ ảnh của bạn đứng trên màn hình, luôn nổi trên cùng, chuột xuyên qua vùng trong suốt.
 
-Trạng thái: **Phase 0–2**
+Trạng thái: **Phase 0–3**
 
 - Phase 0–1: cửa sổ trong suốt, click xuyên theo alpha, import ảnh, chỉnh kích thước, lật ảnh, lưu cấu hình, khay hệ thống, khởi động cùng Windows.
 - Phase 2: máy trạng thái hành vi, đi lang thang trên taskbar, kéo thả, rơi xuống taskbar, menu chuột phải, ngủ khi người dùng rời máy.
+- Phase 3: bong bóng thoại (gõ chữ, tự né mép màn hình), soạn lời thoại theo nhóm, nhắc việc (một lần/hằng ngày/hằng tuần, hoãn), pomodoro, thông báo Windows, Không làm phiền.
 
 ## Chạy
 
@@ -17,16 +18,18 @@ npm run dev          # chạy app ở chế độ dev (HMR cho renderer)
 npm test             # unit test (Vitest)
 npm run typecheck    # kiểm tra kiểu cho main/preload và renderer
 npm run build        # build ra thư mục out/
-npm run gen:assets   # sinh lại ảnh mặc định và icon khay trong resources/
+npm run gen:assets   # sinh lại ảnh mặc định, icon khay và tiếng chuông nhắc việc
 ```
 
 Lần đầu chạy, app tạo nhân vật mặc định "Mèo Cam". Click vào icon ở khay hệ thống để mở Cài đặt; chuột phải để có menu nhanh (ẩn/hiện, đổi nhân vật, tạm dừng đi lại, khởi động cùng Windows, thoát).
 
 Trên nhân vật:
 
-- Click: nhân vật phản ứng (Phase 3 sẽ nói một câu).
-- Kéo thả: thả giữa không trung thì nhân vật rơi xuống mặt taskbar.
-- Chuột phải: đổi nhân vật, cỡ nhanh, tạm dừng đi lại, ẩn, mở cài đặt, thoát.
+- Click: nhân vật nói một câu trong nhóm "Khi được click". Click vào bong bóng để đóng sớm.
+- Kéo thả: nhân vật kêu (nhóm "Khi bị kéo"); thả giữa không trung thì rơi xuống mặt taskbar.
+- Chuột phải: đổi nhân vật, cỡ nhanh, tạm dừng đi lại, pomodoro, Không làm phiền, ẩn, mở cài đặt, thoát.
+
+Nhắc việc: đến giờ nhân vật dừng lại, hiện bong bóng có nút **Xong** / **Hoãn 5 phút**, phát tiếng chuông (tuỳ chọn) và hiện thông báo Windows (tuỳ chọn). Lịch và trạng thái hoãn được lưu nên còn nguyên sau khi tắt máy. Lời nhắc một lần bị lỡ (máy tắt) vẫn được nhắc kèm chữ "(Trễ)"; lời nhắc lặp lại lỡ quá 10 phút thì bỏ qua lần đó.
 
 ## Cấu trúc
 
@@ -36,8 +39,10 @@ src/
   main/        main process
     index.ts             vòng đời app, single instance, nối các service
     behavior/PetBehavior.ts  máy trạng thái idle/walk/talk/drag/fall/sleep (thuần, có test)
-    PetManager.ts        tạo/xoá cửa sổ cho từng nhân vật
-    PetWindow.ts         một cửa sổ trong suốt vừa khít ảnh + vòng lặp hành vi
+    PetManager.ts        tạo/xoá cửa sổ cho từng nhân vật, Không làm phiền, chào buổi sáng
+    PetWindow.ts         cửa sổ trong suốt vừa khít ảnh (+ bong bóng) + vòng lặp hành vi + lời thoại
+    ReminderService.ts   bộ hẹn giờ nhắc việc và pomodoro (logic lịch ở shared/schedule.ts, shared/pomodoro.ts)
+    notify.ts            thông báo Windows
     IdleWatcher.ts       phát hiện người dùng rời máy (powerMonitor)
     menus.ts             menu chuột phải và menu khay
     petLayout.ts         tính bounds theo "điểm chân" (hàm thuần, có test)
@@ -48,8 +53,9 @@ src/
     TrayService.ts, AutoStart.ts, SettingsWindow.ts, ipcHandlers.ts, security.ts
   preload/     pet.ts và settings.ts: mỗi cửa sổ một API tối thiểu
   renderer/
-    pet/       vanilla TS: hiển thị ảnh, hit-test alpha
-    settings/  React: quản lý nhân vật và cài đặt chung
+    pet/       vanilla TS: ảnh, bong bóng thoại (bubble.ts), hit-test alpha
+    settings/  React: 4 trang Nhân vật / Lời thoại / Nhắc việc / Cài đặt chung
+    public/    tiếng chuông nhắc việc (WAV tự tổng hợp)
 tests/         Vitest
 resources/     ảnh mặc định, icon khay
 ```
@@ -58,6 +64,7 @@ resources/     ảnh mặc định, icon khay
 
 - **Vị trí nhân vật** lưu bằng "điểm chân" (điểm neo, mặc định giữa cạnh dưới ảnh) theo DIP. Đổi cỡ hoặc lật ảnh thì chân đứng yên. Mọi toạ độ được làm tròn trước khi gọi `setBounds`.
 - **Hành vi chạy ở main**: FSM thuần nhận thời gian và "thế giới" (sàn, biên trái/phải) làm tham số. Vòng lặp tự điều nhịp: 60 khung/giây khi rơi/kéo, 30 khung/giây khi đi, khi đứng yên chỉ hẹn giờ tới lần quyết định kế tiếp, khi ngủ không có timer. Renderer chỉ hiển thị hiệu ứng CSS theo trạng thái (dùng `steps()` để ít khung hình).
+- **Bong bóng thoại**: renderer đo bong bóng rồi báo main; main nới cửa sổ đối xứng quanh tâm ảnh (`placeBubble`) và dịch bong bóng vào trong khi nhân vật sát mép. Ảnh luôn được CSS canh giữa và bám đáy, nên không bị giật khi cửa sổ đổi cỡ. Hiệu ứng gõ chữ tách theo grapheme (`Intl.Segmenter`) để dấu tiếng Việt dạng tổ hợp không bị rơi lẻ.
 - **Lưu vị trí**: ghi file khi nhân vật tiếp đất sau khi rơi và khi thoát app, không ghi liên tục lúc đi lang thang.
 - **Click xuyên**: cửa sổ mặc định `setIgnoreMouseEvents(true, { forward: true })`. Renderer dựng mặt nạ alpha một lần khi ảnh tải xong (tối đa 512 px mỗi cạnh) rồi chỉ báo main khi trạng thái "chuột trên pixel đặc" thay đổi.
 - **Cấu hình** nằm ở `%APPDATA%/deskpet/config.json`. Dữ liệu hỏng không làm app crash: trường sai về mặc định, nhân vật hỏng bị loại. File từ version mới hơn được mở chỉ đọc, không bị ghi đè.

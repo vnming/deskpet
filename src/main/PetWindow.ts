@@ -1,21 +1,34 @@
-// PetWindow: một cửa sổ trong suốt cho một nhân vật + vòng lặp hành vi của nhân vật đó.
-// Cửa sổ chỉ vừa khít ảnh (Phase 3 sẽ nới thêm chỗ cho bong bóng thoại),
-// KHÔNG dùng overlay toàn màn hình.
+// PetWindow: một cửa sổ trong suốt cho một nhân vật + vòng lặp hành vi + lời thoại của nhân vật đó.
+// Cửa sổ vừa khít ảnh; khi nói thì nới ra vừa khít ảnh + bong bóng. KHÔNG dùng overlay toàn màn hình.
 //
 // Vòng lặp tự điều chỉnh nhịp: chỉ chạy theo frame khi nhân vật đang đi/rơi/bị kéo;
 // khi đứng yên thì chỉ hẹn giờ tới lần quyết định kế tiếp; khi ngủ thì không có timer nào.
 import { BrowserWindow } from 'electron'
 import { characterAssetUrl } from '../shared/constants'
 import { IPC, type EventMap, type PetEffect, type PetInput } from '../shared/ipc'
-import type { AppSettings, CharacterProfile, PetViewModel, Point } from '../shared/types'
+import { pickLine, speechDurationMs } from '../shared/speech'
+import type {
+  AppSettings,
+  BubbleCloseReason,
+  CharacterProfile,
+  DialogueGroup,
+  PetLayout,
+  PetViewModel,
+  Point,
+  SpeechRequest
+} from '../shared/types'
 import { PetBehavior, type BehaviorEffect, type World } from './behavior/PetBehavior'
-import { boundsForFoot, defaultFoot, worldFor, type Rect } from './petLayout'
+import { boundsForFoot, defaultFoot, placeBubble, worldFor, type Rect, type Size } from './petLayout'
 import { loadRendererPage, preloadPath } from './paths'
 import type { ScreenService } from './ScreenService'
 
 /** Nhịp cập nhật khi rơi/kéo (mượt) và khi đi bộ (chậm, tiết kiệm CPU). */
 const FRAME_MS = 1000 / 60
 const WALK_FRAME_MS = 1000 / 30
+/** Bong bóng nhắc việc tự đóng sau khoảng này nếu không ai bấm (vẫn còn thông báo Windows). */
+const STICKY_MAX_MS = 10 * 60_000
+
+let nextSpeechId = 1
 
 export interface PetWindowHooks {
   /** Người dùng click phải vào nhân vật. */
@@ -24,18 +37,44 @@ export interface PetWindowHooks {
   onRest(pet: PetWindow): void
 }
 
+export interface SayOptions {
+  kind?: SpeechRequest['kind']
+  actions?: SpeechRequest['actions']
+  sound?: boolean
+  /** Giữ bong bóng (và giữ nhân vật đứng yên) tới khi người dùng bấm nút. */
+  sticky?: boolean
+  onClosed?: (reason: BubbleCloseReason) => void
+}
+
+interface ActiveSpeech {
+  request: SpeechRequest
+  /** Kích thước bong bóng renderer đã đo; null = chưa đo xong. */
+  size: Size | null
+  onClosed?: (reason: BubbleCloseReason) => void
+  safetyTimer: NodeJS.Timeout | null
+}
+
 export class PetWindow {
   readonly win: BrowserWindow
   private profile: CharacterProfile
+  private settings: AppSettings
   private readonly behavior: PetBehavior
   /** Tỉ lệ tạm thời khi người dùng đang kéo thanh trượt (chưa lưu). */
   private previewScale: number | null = null
   private lastBounds: Rect | null = null
   private lastViewKey = ''
+  private lastLayoutKey = ''
   private timer: NodeJS.Timeout | null = null
   /** Khoảng cách từ con trỏ tới điểm chân khi bắt đầu kéo. */
   private dragOffset: Point | null = null
   private destroyed = false
+  private userIdle = false
+
+  private speech: ActiveSpeech | null = null
+  /** Lời nhắc chờ tới lượt (khi đang hiện một lời nhắc khác). */
+  private readonly queue: { text: string; options: SayOptions }[] = []
+  private readonly lastLines = new Map<DialogueGroup, string>()
+  private chatTimer: NodeJS.Timeout | null = null
 
   constructor(
     profile: CharacterProfile,
@@ -45,6 +84,7 @@ export class PetWindow {
     rememberedFoot?: Point
   ) {
     this.profile = profile
+    this.settings = settings
     this.behavior = new PetBehavior(
       { foot: this.initialFoot(profile, rememberedFoot) },
       { wanderEnabled: settings.wanderEnabled, walkSpeed: settings.walkSpeed },
@@ -78,7 +118,7 @@ export class PetWindow {
     })
     // Level screen-saver để nổi trên cả taskbar và cửa sổ alwaysOnTop thường.
     this.win.setAlwaysOnTop(true, 'screen-saver')
-    // Mặc định chuột xuyên qua; renderer bật lại khi chuột nằm trên pixel đặc.
+    // Mặc định chuột xuyên qua; renderer bật lại khi chuột nằm trên pixel đặc hoặc bong bóng.
     this.win.setIgnoreMouseEvents(true, { forward: true })
     this.applyBounds(bounds)
 
@@ -86,8 +126,17 @@ export class PetWindow {
       if (!this.win.isDestroyed()) this.win.showInactive()
     })
     this.win.on('closed', () => this.stopLoop())
+    // Trang vừa tải (lần đầu hoặc reload): gửi lại câu đang nói, vì tin gửi trước lúc này bị mất.
+    this.win.webContents.on('did-finish-load', () => {
+      this.lastLayoutKey = ''
+      if (this.speech) {
+        this.speech.size = null
+        this.send(IPC.petSay, this.speech.request)
+      }
+    })
     void loadRendererPage(this.win, 'pet')
     this.kick()
+    this.scheduleChatter()
   }
 
   get characterId(): string {
@@ -107,7 +156,27 @@ export class PetWindow {
       characterId: this.profile.id,
       imageUrl: characterAssetUrl(this.profile.id, this.profile.imageFile),
       flipped: this.displayFlipped(),
-      state: this.behavior.state
+      state: this.behavior.state,
+      bubbleStyle: this.settings.bubble,
+      soundVolume: this.settings.soundVolume
+    }
+  }
+
+  getLayout(): PetLayout {
+    const sprite = this.spriteRect()
+    const placement = this.bubblePlacement(sprite)
+    return {
+      spriteWidth: sprite.width,
+      spriteHeight: sprite.height,
+      bubble:
+        placement && this.speech
+          ? {
+              id: this.speech.request.id,
+              placement: placement.placement,
+              offsetX: placement.offsetX,
+              tailX: placement.tailX
+            }
+          : null
     }
   }
 
@@ -121,12 +190,16 @@ export class PetWindow {
   }
 
   applySettings(settings: AppSettings): void {
+    const chatChanged = settings.chatIntervalMinutes !== this.settings.chatIntervalMinutes
+    this.settings = settings
     this.apply(
       this.behavior.send(
         { type: 'configure', config: { wanderEnabled: settings.wanderEnabled, walkSpeed: settings.walkSpeed } },
         performance.now()
       )
     )
+    this.sendView()
+    if (chatChanged) this.scheduleChatter()
     this.kick()
   }
 
@@ -143,6 +216,7 @@ export class PetWindow {
   }
 
   setUserIdle(idle: boolean): void {
+    this.userIdle = idle
     this.apply(this.behavior.send({ type: idle ? 'userIdle' : 'userActive' }, performance.now()))
     this.kick()
   }
@@ -155,6 +229,7 @@ export class PetWindow {
         const foot = this.behavior.foot
         this.dragOffset = { x: cursor.x - foot.x, y: cursor.y - foot.y }
         this.apply(this.behavior.send({ type: 'dragStart' }, now))
+        this.speakGroup('drag')
         break
       }
       case 'dragEnd':
@@ -162,7 +237,7 @@ export class PetWindow {
         this.apply(this.behavior.send({ type: 'dragEnd' }, now))
         break
       case 'click':
-        this.apply(this.behavior.send({ type: 'click' }, now))
+        if (!this.speakGroup('click')) this.apply(this.behavior.send({ type: 'talk' }, now))
         break
       case 'contextMenu':
         this.hooks.onContextMenu(this)
@@ -182,9 +257,101 @@ export class PetWindow {
     this.kick()
   }
 
+  // ---------- Lời thoại ----------
+
+  /** Nói một câu ngẫu nhiên trong nhóm. Trả về false nếu nhóm trống hoặc đang bận nhắc việc. */
+  speakGroup(group: DialogueGroup): boolean {
+    const line = pickLine(this.profile.dialogue[group], this.lastLines.get(group) ?? null)
+    if (!line) return false
+    this.lastLines.set(group, line)
+    return this.say(line)
+  }
+
+  /**
+   * Hiện bong bóng thoại. Nhắc việc được ưu tiên: câu thường không chen ngang nhắc việc,
+   * nhắc việc đến khi đang có nhắc việc khác thì xếp hàng.
+   */
+  say(text: string, options: SayOptions = {}): boolean {
+    if (this.destroyed) return false
+    const kind = options.kind ?? 'chat'
+    if (this.speech?.request.kind === 'reminder') {
+      if (kind !== 'reminder') return false
+      this.queue.push({ text, options })
+      return true
+    }
+    if (this.speech) this.finishSpeech(this.speech.request.id, 'dismiss', false)
+
+    const request: SpeechRequest = {
+      id: nextSpeechId++,
+      text,
+      kind,
+      actions: options.actions ?? [],
+      sound: options.sound ?? false,
+      sticky: options.sticky ?? false
+    }
+    const safetyMs = request.sticky ? STICKY_MAX_MS : speechDurationMs(text, this.settings.bubble) + 5000
+    const safetyTimer = setTimeout(() => this.finishSpeech(request.id, 'timeout', true), safetyMs)
+    this.speech = { request, size: null, onClosed: options.onClosed, safetyTimer }
+
+    // Đứng lại để nói (trừ khi đang bị kéo/đang rơi).
+    const now = performance.now()
+    if (request.sticky) this.apply(this.behavior.send({ type: 'hold', held: true }, now))
+    const talkMs = request.sticky ? STICKY_MAX_MS : speechDurationMs(text, this.settings.bubble)
+    this.apply(this.behavior.send({ type: 'talk', durationMs: talkMs }, now))
+    this.send(IPC.petSay, request)
+    this.kick()
+    this.scheduleChatter()
+    return true
+  }
+
+  /** Renderer đã đo xong bong bóng: nới cửa sổ cho vừa. */
+  onBubbleReady(id: number, size: Size): void {
+    if (!this.speech || this.speech.request.id !== id) return
+    this.speech.size = { width: Math.ceil(size.width), height: Math.ceil(size.height) }
+    this.refreshWindow()
+  }
+
+  /** Renderer báo bong bóng đã đóng (hết giờ, bấm nút, click vào bong bóng). */
+  onBubbleClosed(id: number, reason: BubbleCloseReason): void {
+    this.finishSpeech(id, reason, false)
+  }
+
   destroy(): void {
     this.stopLoop()
     if (!this.win.isDestroyed()) this.win.destroy()
+  }
+
+  private finishSpeech(id: number, reason: BubbleCloseReason, notifyRenderer: boolean): void {
+    const speech = this.speech
+    if (!speech || speech.request.id !== id) return
+    if (speech.safetyTimer) clearTimeout(speech.safetyTimer)
+    this.speech = null
+    if (notifyRenderer) this.send(IPC.petLayout, { ...this.getLayout(), bubble: null })
+    const now = performance.now()
+    if (speech.request.sticky) this.apply(this.behavior.send({ type: 'hold', held: false }, now))
+    this.apply(this.behavior.send({ type: 'quiet' }, now))
+    this.refreshWindow()
+    speech.onClosed?.(reason)
+
+    const next = this.queue.shift()
+    if (next) this.say(next.text, next.options)
+    else this.kick()
+  }
+
+  /** Tự nói một câu ngẫu nhiên định kỳ (khi đang rảnh). */
+  private scheduleChatter(): void {
+    if (this.chatTimer) clearTimeout(this.chatTimer)
+    this.chatTimer = null
+    const minutes = this.settings.chatIntervalMinutes
+    if (this.destroyed || minutes <= 0) return
+    // Lệch ngẫu nhiên ±20% để không nói đều như đồng hồ.
+    const ms = minutes * 60_000 * (0.8 + Math.random() * 0.4)
+    this.chatTimer = setTimeout(() => {
+      this.chatTimer = null
+      const state = this.behavior.state
+      if (!this.speech && (state === 'idle' || state === 'walk')) this.speakGroup('idle')
+      this.scheduleChatter()
+    }, ms)
   }
 
   // ---------- vòng lặp ----------
@@ -233,6 +400,10 @@ export class PetWindow {
         case 'stateChanged':
           viewChanged = true
           if (effect.from === 'fall' && effect.to === 'idle') this.hooks.onRest(this)
+          // Nói xong mà người dùng vẫn đang rời máy: ngủ tiếp.
+          if (effect.from === 'talk' && effect.to === 'idle' && this.userIdle) {
+            this.apply(this.behavior.send({ type: 'userIdle' }, performance.now()))
+          }
           break
         case 'landed':
           this.sendEffect({ type: 'landed', speed: effect.speed })
@@ -242,7 +413,7 @@ export class PetWindow {
           break
       }
     }
-    if (moved) this.applyBounds(this.computeBounds())
+    if (moved) this.updateWindow()
     if (viewChanged) this.sendView()
   }
 
@@ -266,8 +437,26 @@ export class PetWindow {
     return worldFor(this.layoutProfile(), area, this.scale())
   }
 
-  private computeBounds(): Rect {
+  private spriteRect(): Rect {
     return boundsForFoot(this.layoutProfile(), this.behavior.foot, this.scale())
+  }
+
+  private bubblePlacement(sprite: Rect): ReturnType<typeof placeBubble> | null {
+    const size = this.speech?.size
+    if (!size) return null
+    return placeBubble(sprite, size, this.screens.getWorkAreaNear(this.behavior.foot))
+  }
+
+  /** Bounds cửa sổ: ảnh, cộng bong bóng nếu đang nói. */
+  private computeBounds(): Rect {
+    const sprite = this.spriteRect()
+    return this.bubblePlacement(sprite)?.window ?? sprite
+  }
+
+  /** Đặt bounds trước, rồi mới báo bố cục mới cho renderer (cửa sổ đã đủ chỗ khi renderer vẽ). */
+  private updateWindow(): void {
+    this.applyBounds(this.computeBounds())
+    this.sendLayoutIfChanged()
   }
 
   private initialFoot(profile: CharacterProfile, remembered?: Point): Point {
@@ -278,12 +467,12 @@ export class PetWindow {
   }
 
   private refreshWindow(): void {
-    this.applyBounds(this.computeBounds())
+    this.updateWindow()
     this.sendView()
   }
 
   private applyBounds(bounds: Rect): void {
-    if (this.win?.isDestroyed()) return
+    if (!this.win || this.win.isDestroyed()) return
     const last = this.lastBounds
     if (
       last &&
@@ -296,7 +485,15 @@ export class PetWindow {
     }
     this.lastBounds = bounds
     // Luôn đặt cả kích thước (không dùng setPosition) để tránh cửa sổ "phình" dần ở DPI lẻ.
-    this.win?.setBounds(bounds)
+    this.win.setBounds(bounds)
+  }
+
+  private sendLayoutIfChanged(): void {
+    const layout = this.getLayout()
+    const key = JSON.stringify(layout)
+    if (key === this.lastLayoutKey) return
+    this.lastLayoutKey = key
+    this.send(IPC.petLayout, layout)
   }
 
   private sendView(): void {
@@ -323,5 +520,8 @@ export class PetWindow {
   private stopLoop(): void {
     this.destroyed = true
     this.clearTimer()
+    if (this.chatTimer) clearTimeout(this.chatTimer)
+    this.chatTimer = null
+    if (this.speech?.safetyTimer) clearTimeout(this.speech.safetyTimer)
   }
 }

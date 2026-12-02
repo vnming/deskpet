@@ -13,7 +13,7 @@ export function GeneralSettings({ settings, appInfo }: Props): React.JSX.Element
 
   return (
     <section className="card general" aria-labelledby="general-title">
-      <h2 id="general-title">Cài đặt chung</h2>
+      <h3 id="general-title">Hiển thị &amp; khởi động</h3>
 
       <label className="switch-row">
         <input

@@ -2,9 +2,19 @@
 // Không import Electron: backend lưu trữ được inject vào (electron-store khi chạy thật,
 // bộ nhớ khi test).
 import { clampScale } from '../shared/constants'
-import type { AppConfig, AppSettings, CharacterPatch, CharacterProfile, Point } from '../shared/types'
+import type {
+  AppConfig,
+  AppSettings,
+  CharacterPatch,
+  CharacterProfile,
+  Point,
+  PomodoroState,
+  Reminder,
+  ReminderInput,
+  SettingsPatch
+} from '../shared/types'
 import { migrate } from './config/migrations'
-import { normalizeConfig, parseCharacter, parseSettings } from './config/schema'
+import { normalizeConfig, parseCharacter, parsePomodoroState, parseReminder, parseSettings } from './config/schema'
 
 export interface StoreBackend {
   read(): unknown
@@ -65,6 +75,7 @@ export class ConfigStore {
     if (patch.scale !== undefined) next.scale = clampScale(patch.scale)
     if (patch.flipped !== undefined) next.flipped = patch.flipped
     if (patch.anchor !== undefined) next.anchor = { ...patch.anchor }
+    if (patch.dialogue !== undefined) next.dialogue = { ...current.dialogue, ...patch.dialogue }
 
     const parsed = parseCharacter(next)
     if (!parsed) throw new Error('Dữ liệu cập nhật không hợp lệ')
@@ -101,15 +112,90 @@ export class ConfigStore {
     })
   }
 
-  updateSettings(patch: Partial<AppSettings>): AppSettings {
-    const next = parseSettings({ ...this.config.settings, ...patch })
-    const changed = (Object.keys(next) as (keyof AppSettings)[]).some((k) => next[k] !== this.config.settings[k])
-    if (changed) {
+  updateSettings(patch: SettingsPatch): AppSettings {
+    const current = this.config.settings
+    const next = parseSettings({
+      ...current,
+      ...patch,
+      bubble: { ...current.bubble, ...patch.bubble },
+      pomodoro: { ...current.pomodoro, ...patch.pomodoro }
+    })
+    if (JSON.stringify(next) !== JSON.stringify(current)) {
       this.mutate((cfg) => {
         cfg.settings = next
       })
     }
-    return { ...this.config.settings }
+    return structuredClone(this.config.settings)
+  }
+
+  // ---------- Nhắc việc ----------
+
+  getReminder(id: string): Reminder | undefined {
+    const reminder = this.config.reminders.find((r) => r.id === id)
+    return reminder ? structuredClone(reminder) : undefined
+  }
+
+  addReminder(input: ReminderInput, id: string, now: number): Reminder {
+    const parsed = parseReminder({ ...input, id, createdAt: now, lastFiredAt: null, snoozedUntil: null })
+    if (!parsed) throw new Error('Lời nhắc không hợp lệ')
+    if (this.config.reminders.some((r) => r.id === id)) throw new Error(`Lời nhắc ${id} đã tồn tại`)
+    this.mutate((cfg) => {
+      cfg.reminders.push(parsed)
+    })
+    return structuredClone(parsed)
+  }
+
+  /**
+   * Sửa nội dung/lịch của lời nhắc. Đổi lịch thì tính lại từ bây giờ
+   * (createdAt = now, bỏ hoãn) để không "bắn" bù các lần đã qua.
+   */
+  updateReminder(id: string, input: ReminderInput, now: number): Reminder {
+    const index = this.config.reminders.findIndex((r) => r.id === id)
+    const current = this.config.reminders[index]
+    if (!current) throw new Error(`Không tìm thấy lời nhắc ${id}`)
+    const scheduleChanged =
+      current.repeat !== input.repeat ||
+      current.date !== input.date ||
+      current.time !== input.time ||
+      current.weekdays.join() !== input.weekdays.join() ||
+      (!current.enabled && input.enabled)
+    const parsed = parseReminder({
+      ...current,
+      ...input,
+      ...(scheduleChanged ? { createdAt: now, lastFiredAt: null, snoozedUntil: null } : {})
+    })
+    if (!parsed) throw new Error('Lời nhắc không hợp lệ')
+    this.mutate((cfg) => {
+      cfg.reminders[index] = parsed
+    })
+    return structuredClone(parsed)
+  }
+
+  /** Cập nhật trạng thái chạy (đã nhắc lúc nào, hoãn tới khi nào). */
+  setReminderRuntime(id: string, runtime: Partial<Pick<Reminder, 'lastFiredAt' | 'snoozedUntil'>>): void {
+    const index = this.config.reminders.findIndex((r) => r.id === id)
+    const current = this.config.reminders[index]
+    if (!current) return
+    this.mutate((cfg) => {
+      cfg.reminders[index] = { ...current, ...runtime }
+    })
+  }
+
+  removeReminder(id: string): boolean {
+    if (!this.config.reminders.some((r) => r.id === id)) return false
+    this.mutate((cfg) => {
+      cfg.reminders = cfg.reminders.filter((r) => r.id !== id)
+    })
+    return true
+  }
+
+  // ---------- Pomodoro ----------
+
+  setPomodoro(state: PomodoroState | null): void {
+    const parsed = state ? parsePomodoroState(state) : null
+    this.mutate((cfg) => {
+      cfg.pomodoro = parsed
+    })
   }
 
   onChange(listener: ConfigListener): () => void {

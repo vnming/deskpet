@@ -1,7 +1,7 @@
 // Icon khay hệ thống + menu nhanh.
 import { Menu, Tray, nativeImage, type MenuItemConstructorOptions } from 'electron'
 import type { AppConfig } from '../shared/types'
-import { characterSwitchItems, wanderItem, type AppActions } from './menus'
+import { characterSwitchItems, doNotDisturbItem, pomodoroItem, wanderItem, type AppActions } from './menus'
 
 export class TrayService {
   private tray: Tray | null = null
@@ -31,6 +31,8 @@ export class TrayService {
       },
       { label: 'Nhân vật', submenu: characterSwitchItems(config, this.actions) },
       wanderItem(settings, this.actions),
+      pomodoroItem(this.actions),
+      doNotDisturbItem(settings, this.actions),
       { type: 'separator' },
       { label: 'Cài đặt…', click: () => this.actions.openSettings() },
       {

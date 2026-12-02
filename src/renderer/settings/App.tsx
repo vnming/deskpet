@@ -1,41 +1,24 @@
-import { useEffect, useState } from 'react'
-import { BehaviorSettings } from './components/BehaviorSettings'
-import { CharacterDetail } from './components/CharacterDetail'
-import { CharacterList } from './components/CharacterList'
-import { GeneralSettings } from './components/GeneralSettings'
+import { useState } from 'react'
+import { CharactersPage } from './pages/CharactersPage'
+import { DialoguePage } from './pages/DialoguePage'
+import { GeneralPage } from './pages/GeneralPage'
+import { RemindersPage } from './pages/RemindersPage'
 import { useConfig } from './useConfig'
+
+type PageId = 'characters' | 'dialogue' | 'reminders' | 'general'
+
+const PAGES: { id: PageId; label: string; hint: string }[] = [
+  { id: 'characters', label: 'Nhân vật', hint: 'Ảnh, kích thước, hướng' },
+  { id: 'dialogue', label: 'Lời thoại', hint: 'Câu nói, bong bóng' },
+  { id: 'reminders', label: 'Nhắc việc', hint: 'Lịch nhắc, pomodoro' },
+  { id: 'general', label: 'Cài đặt chung', hint: 'Hành vi, Không làm phiền' }
+]
 
 export function App(): React.JSX.Element {
   const { config, appInfo } = useConfig()
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [importing, setImporting] = useState(false)
-
-  // Giữ lựa chọn hợp lệ: mặc định chọn nhân vật đang hiện.
-  useEffect(() => {
-    if (!config) return
-    if (!selectedId || !config.characters.some((c) => c.id === selectedId)) {
-      setSelectedId(config.activeCharacterId ?? config.characters[0]?.id ?? null)
-    }
-  }, [config, selectedId])
-
-  async function handleImport(): Promise<void> {
-    setError(null)
-    setImporting(true)
-    try {
-      const result = await window.settingsApi.importCharacter()
-      if (result.ok) setSelectedId(result.character.id)
-      else if (!result.canceled) setError(result.error)
-    } catch {
-      setError('Import thất bại. Thử lại với ảnh khác.')
-    } finally {
-      setImporting(false)
-    }
-  }
+  const [page, setPage] = useState<PageId>('characters')
 
   if (!config) return <div className="loading">Đang tải…</div>
-
-  const selected = config.characters.find((c) => c.id === selectedId) ?? null
 
   return (
     <div className="layout">
@@ -44,46 +27,27 @@ export function App(): React.JSX.Element {
           <h1>DeskPet</h1>
           {appInfo && <span className="version">v{appInfo.version}</span>}
         </header>
-        <CharacterList
-          characters={config.characters}
-          activeId={config.activeCharacterId}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-          onImport={() => void handleImport()}
-          importing={importing}
-        />
+        <nav className="nav" aria-label="Mục cài đặt">
+          {PAGES.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className={`nav-item${page === p.id ? ' selected' : ''}`}
+              aria-current={page === p.id ? 'page' : undefined}
+              onClick={() => setPage(p.id)}
+            >
+              <span className="nav-label">{p.label}</span>
+              <span className="nav-hint">{p.hint}</span>
+            </button>
+          ))}
+        </nav>
       </aside>
 
       <main className="content">
-        {error && (
-          <div className="notice notice-error" role="alert">
-            <span>{error}</span>
-            <button type="button" className="link-button" onClick={() => setError(null)}>
-              Đóng
-            </button>
-          </div>
-        )}
-
-        {selected ? (
-          <CharacterDetail
-            key={selected.id}
-            character={selected}
-            isActive={selected.id === config.activeCharacterId}
-            petVisible={config.settings.petVisible}
-            onError={setError}
-          />
-        ) : (
-          <section className="card empty">
-            <h2>Chưa có nhân vật</h2>
-            <p>Import một ảnh PNG, WebP hoặc GIF có nền trong suốt để bắt đầu.</p>
-            <button type="button" className="button primary" onClick={() => void handleImport()} disabled={importing}>
-              Import ảnh…
-            </button>
-          </section>
-        )}
-
-        <BehaviorSettings settings={config.settings} />
-        <GeneralSettings settings={config.settings} appInfo={appInfo} />
+        {page === 'characters' && <CharactersPage config={config} />}
+        {page === 'dialogue' && <DialoguePage config={config} />}
+        {page === 'reminders' && <RemindersPage config={config} />}
+        {page === 'general' && <GeneralPage config={config} appInfo={appInfo} />}
       </main>
     </div>
   )

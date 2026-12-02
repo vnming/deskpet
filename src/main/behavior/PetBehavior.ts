@@ -54,13 +54,16 @@ export const DEFAULT_BEHAVIOR: BehaviorConfig = {
 }
 
 export type BehaviorEvent =
-  | { type: 'click' }
+  /** Nói/phản ứng trong `durationMs` (không truyền thì dùng talkDurationMs). Đứng yên trong lúc nói. */
+  | { type: 'talk'; durationMs?: number }
   | { type: 'dragStart' }
   | { type: 'dragMove'; foot: Point }
   | { type: 'dragEnd' }
   | { type: 'userIdle' }
   | { type: 'userActive' }
   | { type: 'configure'; config: Partial<BehaviorConfig> }
+  /** Ngừng nói sớm (bong bóng bị đóng trước thời hạn). */
+  | { type: 'quiet' }
   /** Giữ nhân vật đứng yên (vd. khi menu chuột phải đang mở). */
   | { type: 'hold'; held: boolean }
 
@@ -125,10 +128,10 @@ export class PetBehavior {
   /** Xử lý sự kiện từ bên ngoài (chuột, hệ thống, cài đặt). */
   send(event: BehaviorEvent, now: number): BehaviorEffect[] {
     switch (event.type) {
-      case 'click':
+      case 'talk':
         if (this._state === 'drag' || this._state === 'fall') break
         this.enter('talk', now)
-        this.stateUntil = now + this.config.talkDurationMs
+        this.stateUntil = now + (event.durationMs ?? this.config.talkDurationMs)
         this.effects.push({ type: 'talkStarted' })
         break
 
@@ -165,6 +168,10 @@ export class PetBehavior {
           this.enter('idle', now)
           this.stateUntil = now + SETTLE_MS
         }
+        break
+
+      case 'quiet':
+        if (this._state === 'talk') this.enterIdle(now)
         break
 
       case 'hold':

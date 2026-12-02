@@ -15,7 +15,7 @@ export function CharacterList(props: Props): React.JSX.Element {
   return (
     <nav className="character-list" aria-label="Danh sách nhân vật">
       <div className="list-header">
-        <h2>Nhân vật</h2>
+        <h3>Danh sách</h3>
         <button type="button" className="button small" onClick={onImport} disabled={importing}>
           {importing ? 'Đang import…' : '+ Import ảnh'}
         </button>

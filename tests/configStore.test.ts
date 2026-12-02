@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ConfigStore, MemoryBackend } from '../src/main/ConfigStore'
 import { migrate } from '../src/main/config/migrations'
-import { CONFIG_VERSION, normalizeConfig } from '../src/main/config/schema'
+import {
+  CONFIG_VERSION,
+  DEFAULT_DIALOGUE,
+  DEFAULT_SETTINGS,
+  createDefaultConfig,
+  normalizeConfig
+} from '../src/main/config/schema'
 import type { CharacterProfile } from '../src/shared/types'
 
 function makeCharacter(overrides: Partial<CharacterProfile> = {}): CharacterProfile {
@@ -16,6 +22,7 @@ function makeCharacter(overrides: Partial<CharacterProfile> = {}): CharacterProf
     anchor: { x: 0.5, y: 1 },
     position: null,
     createdAt: 1,
+    dialogue: structuredClone(DEFAULT_DIALOGUE),
     ...overrides
   }
 }
@@ -46,13 +53,7 @@ describe('migrate', () => {
 
 describe('normalizeConfig', () => {
   it('trả về cấu hình mặc định khi đầu vào rác', () => {
-    const cfg = normalizeConfig('rác')
-    expect(cfg).toEqual({
-      version: CONFIG_VERSION,
-      activeCharacterId: null,
-      characters: [],
-      settings: { autoStart: false, petVisible: true, wanderEnabled: true, walkSpeed: 60, sleepAfterMinutes: 5 }
-    })
+    expect(normalizeConfig('rác')).toEqual(createDefaultConfig())
   })
 
   it('giới hạn scale trong khoảng 10%–300%', () => {
@@ -84,13 +85,7 @@ describe('normalizeConfig', () => {
 
   it('điền giá trị mặc định cho settings thiếu trường', () => {
     const cfg = normalizeConfig({ settings: { autoStart: true } })
-    expect(cfg.settings).toEqual({
-      autoStart: true,
-      petVisible: true,
-      wanderEnabled: true,
-      walkSpeed: 60,
-      sleepAfterMinutes: 5
-    })
+    expect(cfg.settings).toEqual({ ...DEFAULT_SETTINGS, autoStart: true })
   })
 })
 
@@ -165,6 +160,46 @@ describe('ConfigStore', () => {
     const writes = backend.writes
     store.updateSettings({ wanderEnabled: true })
     expect(backend.writes).toBe(writes)
+  })
+
+  it('patch cài đặt lồng nhau: chỉ đổi trường được gửi, giới hạn giá trị', () => {
+    const store = new ConfigStore(new MemoryBackend())
+    const s = store.updateSettings({ bubble: { fontSize: 99 }, pomodoro: { workMinutes: 50 } })
+    expect(s.bubble).toEqual({ ...DEFAULT_SETTINGS.bubble, fontSize: 28 })
+    expect(s.pomodoro.workMinutes).toBe(50)
+    expect(s.pomodoro.shortBreakMinutes).toBe(DEFAULT_SETTINGS.pomodoro.shortBreakMinutes)
+    expect(store.updateSettings({ bubble: { textColor: 'red' } }).bubble.textColor).toBe(DEFAULT_SETTINGS.bubble.textColor)
+  })
+
+  it('lời thoại: mặc định khi thiếu, bỏ dòng trống, sửa từng nhóm', () => {
+    const store = new ConfigStore(new MemoryBackend())
+    store.addCharacter(makeCharacter({ id: 'a' }))
+    expect(store.getCharacter('a')?.dialogue).toEqual(DEFAULT_DIALOGUE)
+    const updated = store.updateCharacter('a', { dialogue: { ...DEFAULT_DIALOGUE, click: ['  Xin chào  ', '', '   '] } })
+    expect(updated.dialogue.click).toEqual(['Xin chào'])
+    expect(updated.dialogue.idle).toEqual(DEFAULT_DIALOGUE.idle)
+  })
+
+  it('lời nhắc: thêm, sửa lịch thì tính lại từ bây giờ, cập nhật trạng thái, xoá', () => {
+    const store = new ConfigStore(new MemoryBackend())
+    const input = { text: 'Uống nước', enabled: true, repeat: 'daily' as const, date: '', time: '09:00', weekdays: [], sound: true, notify: true }
+    const r = store.addReminder(input, 'r1', 1000)
+    expect(r.createdAt).toBe(1000)
+    store.setReminderRuntime('r1', { lastFiredAt: 5000 })
+    expect(store.updateReminder('r1', { ...input, text: 'Đổi chữ' }, 9000).lastFiredAt).toBe(5000)
+    const rescheduled = store.updateReminder('r1', { ...input, time: '10:00' }, 9000)
+    expect(rescheduled.createdAt).toBe(9000)
+    expect(rescheduled.lastFiredAt).toBeNull()
+    expect(() => store.addReminder({ ...input, repeat: 'weekly', weekdays: [] }, 'r2', 0)).toThrow()
+    expect(store.removeReminder('r1')).toBe(true)
+    expect(store.get().reminders).toEqual([])
+  })
+
+  it('pomodoro: lưu và đọc lại sau khi khởi động lại', () => {
+    const backend = new MemoryBackend()
+    const store = new ConfigStore(backend)
+    store.setPomodoro({ phase: 'work', startedAt: 1, endsAt: 2, completedWork: 0 })
+    expect(new ConfigStore(new MemoryBackend(backend.data)).get().pomodoro?.endsAt).toBe(2)
   })
 
   it('lưu vị trí nhân vật', () => {

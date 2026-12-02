@@ -1,6 +1,18 @@
 // API mà preload expose ra renderer qua contextBridge.
-import type { AppInfo, ImportResult, PetEffect, PetInput } from './ipc'
-import type { AppConfig, AppSettings, CharacterPatch, CharacterProfile, PetViewModel } from './types'
+import type { AppInfo, ImportResult, PetEffect, PetInput, PreviewSpeech } from './ipc'
+import type {
+  AppConfig,
+  AppSettings,
+  BubbleCloseReason,
+  CharacterPatch,
+  CharacterProfile,
+  PetLayout,
+  PetViewModel,
+  Reminder,
+  ReminderInput,
+  SettingsPatch,
+  SpeechRequest
+} from './types'
 
 export type Unsubscribe = () => void
 
@@ -8,8 +20,13 @@ export interface PetApi {
   getView(): Promise<PetViewModel | null>
   setIgnoreMouse(ignore: boolean): void
   sendInput(input: PetInput): void
+  /** Báo kích thước bong bóng đã đo, để main nới cửa sổ. */
+  bubbleReady(id: number, width: number, height: number): void
+  bubbleClosed(id: number, reason: BubbleCloseReason): void
   onEffect(cb: (effect: PetEffect) => void): Unsubscribe
   onViewChanged(cb: (view: PetViewModel) => void): Unsubscribe
+  onSay(cb: (speech: SpeechRequest) => void): Unsubscribe
+  onLayout(cb: (layout: PetLayout) => void): Unsubscribe
 }
 
 export interface SettingsApi {
@@ -20,6 +37,11 @@ export interface SettingsApi {
   setActive(id: string): Promise<void>
   updateCharacter(id: string, patch: CharacterPatch): Promise<CharacterProfile>
   previewScale(id: string, scale: number): void
-  updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
+  updateSettings(patch: SettingsPatch): Promise<AppSettings>
+  previewSpeech(request: PreviewSpeech): Promise<boolean>
+  saveReminder(id: string | null, input: ReminderInput): Promise<Reminder>
+  deleteReminder(id: string): Promise<void>
+  testReminder(id: string): Promise<void>
+  pomodoro(action: 'start' | 'stop' | 'skip'): Promise<void>
   onConfigChanged(cb: (config: AppConfig) => void): Unsubscribe
 }

@@ -1,25 +1,116 @@
 // Schema cấu hình (zod) + chuẩn hoá. Thuần TypeScript, không phụ thuộc Electron để test được.
 // Nguyên tắc: dữ liệu hỏng KHÔNG làm app crash. Trường sai -> giá trị mặc định,
-// nhân vật hỏng -> bị loại bỏ, phần còn lại giữ nguyên.
+// nhân vật/lời nhắc hỏng -> bị loại bỏ, phần còn lại giữ nguyên.
 import { z } from 'zod'
-import { WALK_SPEED_MAX, WALK_SPEED_MIN, clampScale } from '../../shared/constants'
-import type { AppConfig, AppSettings, CharacterProfile } from '../../shared/types'
+import {
+  BUBBLE_DURATION_MAX,
+  BUBBLE_DURATION_MIN,
+  BUBBLE_FONT_SIZE_MAX,
+  BUBBLE_FONT_SIZE_MIN,
+  DIALOGUE_MAX_LENGTH,
+  DIALOGUE_MAX_LINES,
+  TYPING_SPEED_MAX,
+  WALK_SPEED_MAX,
+  WALK_SPEED_MIN,
+  clampScale
+} from '../../shared/constants'
+import type {
+  AppConfig,
+  AppSettings,
+  BubbleStyle,
+  CharacterProfile,
+  Dialogue,
+  PomodoroConfig,
+  PomodoroState,
+  Reminder
+} from '../../shared/types'
 
 export const CONFIG_VERSION = 1
 
 export const DEFAULT_ANCHOR = { x: 0.5, y: 1 } as const
+
+export const DEFAULT_DIALOGUE: Dialogue = {
+  idle: [
+    'Hôm nay bạn thế nào?',
+    'Nhớ uống nước nhé!',
+    'Ngồi thẳng lưng nào~',
+    'Mình đi dạo một chút đây.',
+    'Làm việc chăm chỉ quá ta!',
+    'Nghỉ mắt 20 giây đi bạn ơi.'
+  ],
+  click: ['Ơ, gì thế?', 'Hihi, nhột quá!', 'Bạn gọi mình à?', 'Meo~', 'Có mình ở đây rồi!'],
+  drag: ['Á á, thả mình xuống!', 'Bay nè~', 'Chóng mặt quá!'],
+  morning: ['Chào buổi sáng! Chúc bạn một ngày tốt lành.', 'Dậy rồi à? Cùng bắt đầu ngày mới nào!']
+}
+
+export const DEFAULT_BUBBLE: BubbleStyle = {
+  fontFamily: 'Segoe UI',
+  fontSize: 14,
+  textColor: '#2b2622',
+  backgroundColor: '#fffaf2',
+  durationSeconds: 4,
+  typingSpeed: 30
+}
+
+export const DEFAULT_POMODORO: PomodoroConfig = {
+  workMinutes: 25,
+  shortBreakMinutes: 5,
+  longBreakMinutes: 15,
+  cyclesBeforeLongBreak: 4
+}
 
 export const DEFAULT_SETTINGS: AppSettings = {
   autoStart: false,
   petVisible: true,
   wanderEnabled: true,
   walkSpeed: 60,
-  sleepAfterMinutes: 5
+  sleepAfterMinutes: 5,
+  bubble: { ...DEFAULT_BUBBLE },
+  chatIntervalMinutes: 10,
+  soundVolume: 0.7,
+  pomodoro: { ...DEFAULT_POMODORO },
+  doNotDisturbUntil: null,
+  lastMorningGreeting: null
 }
 
 const unit = z.number().min(0).max(1)
+const clampNumber = (min: number, max: number, fallback: number) =>
+  z
+    .number()
+    .refine(Number.isFinite)
+    .catch(fallback)
+    .transform((v) => Math.min(max, Math.max(min, v)))
+const intInRange = (min: number, max: number, fallback: number) =>
+  clampNumber(min, max, fallback).transform(Math.round)
+const hexColor = (fallback: string) =>
+  z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .catch(fallback)
 
 const PointSchema = z.object({ x: z.number(), y: z.number() })
+
+/** Một nhóm lời thoại: bỏ dòng trống, cắt dòng quá dài, giới hạn số dòng. */
+const lines = (fallback: string[]) =>
+  z
+    .array(z.unknown())
+    .catch(fallback)
+    .transform((items) =>
+      items
+        .filter((s): s is string => typeof s === 'string')
+        .map((s) => s.trim().slice(0, DIALOGUE_MAX_LENGTH))
+        .filter((s) => s.length > 0)
+        .slice(0, DIALOGUE_MAX_LINES)
+    )
+
+const DialogueSchema = z
+  .object({
+    idle: lines(DEFAULT_DIALOGUE.idle),
+    click: lines(DEFAULT_DIALOGUE.click),
+    drag: lines(DEFAULT_DIALOGUE.drag),
+    morning: lines(DEFAULT_DIALOGUE.morning)
+  })
+  .catch(structuredClone(DEFAULT_DIALOGUE))
 
 const CharacterSchema = z.object({
   id: z.string().min(1),
@@ -31,28 +122,83 @@ const CharacterSchema = z.object({
   flipped: z.boolean().catch(false),
   anchor: z.object({ x: unit, y: unit }).catch({ ...DEFAULT_ANCHOR }),
   position: PointSchema.nullable().catch(null),
-  createdAt: z.number().catch(0)
+  createdAt: z.number().catch(0),
+  dialogue: DialogueSchema
 })
+
+const BubbleSchema = z
+  .object({
+    fontFamily: z.string().min(1).max(64).catch(DEFAULT_BUBBLE.fontFamily),
+    fontSize: intInRange(BUBBLE_FONT_SIZE_MIN, BUBBLE_FONT_SIZE_MAX, DEFAULT_BUBBLE.fontSize),
+    textColor: hexColor(DEFAULT_BUBBLE.textColor),
+    backgroundColor: hexColor(DEFAULT_BUBBLE.backgroundColor),
+    durationSeconds: clampNumber(BUBBLE_DURATION_MIN, BUBBLE_DURATION_MAX, DEFAULT_BUBBLE.durationSeconds),
+    typingSpeed: intInRange(0, TYPING_SPEED_MAX, DEFAULT_BUBBLE.typingSpeed)
+  })
+  .catch({ ...DEFAULT_BUBBLE })
+
+const PomodoroConfigSchema = z
+  .object({
+    workMinutes: intInRange(1, 180, DEFAULT_POMODORO.workMinutes),
+    shortBreakMinutes: intInRange(1, 60, DEFAULT_POMODORO.shortBreakMinutes),
+    longBreakMinutes: intInRange(1, 120, DEFAULT_POMODORO.longBreakMinutes),
+    cyclesBeforeLongBreak: intInRange(1, 12, DEFAULT_POMODORO.cyclesBeforeLongBreak)
+  })
+  .catch({ ...DEFAULT_POMODORO })
 
 const SettingsSchema = z
   .object({
     autoStart: z.boolean().catch(DEFAULT_SETTINGS.autoStart),
     petVisible: z.boolean().catch(DEFAULT_SETTINGS.petVisible),
     wanderEnabled: z.boolean().catch(DEFAULT_SETTINGS.wanderEnabled),
-    walkSpeed: z
-      .number()
-      .catch(DEFAULT_SETTINGS.walkSpeed)
-      .transform((v) => Math.min(WALK_SPEED_MAX, Math.max(WALK_SPEED_MIN, Math.round(v)))),
-    sleepAfterMinutes: z.number().int().min(0).max(24 * 60).catch(DEFAULT_SETTINGS.sleepAfterMinutes)
+    walkSpeed: intInRange(WALK_SPEED_MIN, WALK_SPEED_MAX, DEFAULT_SETTINGS.walkSpeed),
+    sleepAfterMinutes: z.number().int().min(0).max(24 * 60).catch(DEFAULT_SETTINGS.sleepAfterMinutes),
+    bubble: BubbleSchema,
+    chatIntervalMinutes: z.number().int().min(0).max(24 * 60).catch(DEFAULT_SETTINGS.chatIntervalMinutes),
+    soundVolume: clampNumber(0, 1, DEFAULT_SETTINGS.soundVolume),
+    pomodoro: PomodoroConfigSchema,
+    doNotDisturbUntil: z.number().nullable().catch(null),
+    lastMorningGreeting: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .catch(null)
   })
-  .catch({ ...DEFAULT_SETTINGS })
+  .catch(structuredClone(DEFAULT_SETTINGS))
+
+const ReminderSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().trim().min(1).max(300),
+  enabled: z.boolean().catch(true),
+  repeat: z.enum(['once', 'daily', 'weekly']),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).catch(''),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  weekdays: z
+    .array(z.number().int().min(0).max(6))
+    .catch([])
+    .transform((days) => [...new Set(days)].sort((a, b) => a - b)),
+  sound: z.boolean().catch(true),
+  notify: z.boolean().catch(true),
+  createdAt: z.number().catch(0),
+  lastFiredAt: z.number().nullable().catch(null),
+  snoozedUntil: z.number().nullable().catch(null)
+})
+
+const PomodoroStateSchema = z.object({
+  phase: z.enum(['work', 'shortBreak', 'longBreak']),
+  startedAt: z.number(),
+  endsAt: z.number(),
+  completedWork: z.number().int().min(0).catch(0)
+})
 
 export function createDefaultConfig(): AppConfig {
   return {
     version: CONFIG_VERSION,
     activeCharacterId: null,
     characters: [],
-    settings: { ...DEFAULT_SETTINGS }
+    settings: structuredClone(DEFAULT_SETTINGS),
+    reminders: [],
+    pomodoro: null
   }
 }
 
@@ -67,6 +213,21 @@ export function parseCharacter(raw: unknown): CharacterProfile | null {
   return result.success ? result.data : null
 }
 
+/** Kiểm tra một lời nhắc. Trả về null nếu hỏng (vd. lặp theo tuần mà không chọn ngày nào). */
+export function parseReminder(raw: unknown): Reminder | null {
+  const result = ReminderSchema.safeParse(raw)
+  if (!result.success) return null
+  const r = result.data
+  if (r.repeat === 'once' && !r.date) return null
+  if (r.repeat === 'weekly' && r.weekdays.length === 0) return null
+  return r
+}
+
+export function parsePomodoroState(raw: unknown): PomodoroState | null {
+  const result = PomodoroStateSchema.safeParse(raw)
+  return result.success ? result.data : null
+}
+
 /**
  * Chuẩn hoá dữ liệu đã migrate về đúng AppConfig.
  * Đầu vào phải ở version hiện tại (gọi migrate() trước).
@@ -74,28 +235,40 @@ export function parseCharacter(raw: unknown): CharacterProfile | null {
 export function normalizeConfig(raw: unknown): AppConfig {
   const obj = isRecord(raw) ? raw : {}
 
-  const characters: CharacterProfile[] = []
-  const seen = new Set<string>()
-  for (const item of Array.isArray(obj.characters) ? obj.characters : []) {
-    const character = parseCharacter(item)
-    if (character && !seen.has(character.id)) {
-      seen.add(character.id)
-      characters.push(character)
-    }
-  }
+  const characters = uniqueById(arrayOf(obj.characters).map(parseCharacter))
+  const reminders = uniqueById(arrayOf(obj.reminders).map(parseReminder))
 
   const requestedActive = typeof obj.activeCharacterId === 'string' ? obj.activeCharacterId : null
-  const activeCharacterId =
-    requestedActive && seen.has(requestedActive) ? requestedActive : (characters[0]?.id ?? null)
+  const activeCharacterId = characters.some((c) => c.id === requestedActive)
+    ? requestedActive
+    : (characters[0]?.id ?? null)
 
   return {
     version: CONFIG_VERSION,
     activeCharacterId,
     characters,
-    settings: SettingsSchema.parse(obj.settings)
+    settings: parseSettings(obj.settings),
+    reminders,
+    pomodoro: parsePomodoroState(obj.pomodoro)
   }
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function arrayOf(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : []
+}
+
+function uniqueById<T extends { id: string }>(items: (T | null)[]): T[] {
+  const seen = new Set<string>()
+  const out: T[] = []
+  for (const item of items) {
+    if (item && !seen.has(item.id)) {
+      seen.add(item.id)
+      out.push(item)
+    }
+  }
+  return out
 }

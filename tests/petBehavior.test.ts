@@ -122,9 +122,9 @@ describe('PetBehavior', () => {
     expect(b.foot.y).toBe(960)
   })
 
-  it('click thì nói rồi quay về idle', () => {
+  it('talk thì nói rồi quay về idle', () => {
     const b = new PetBehavior(onFloor, { talkDurationMs: 1000 }, 0, sequence(0.99))
-    const effects = b.send({ type: 'click' }, 100)
+    const effects = b.send({ type: 'talk' }, 100)
     expect(b.state).toBe('talk')
     expect(effects).toContainEqual({ type: 'talkStarted' })
     expect(b.nextTickDelay(100)).toBe(1000)
@@ -132,19 +132,19 @@ describe('PetBehavior', () => {
     expect(b.state).toBe('idle')
   })
 
-  it('click khi đang nói thì nói lại từ đầu', () => {
+  it('talk khi đang nói thì nói lại từ đầu', () => {
     const b = new PetBehavior(onFloor, { talkDurationMs: 1000 }, 0, sequence(0.99))
-    b.send({ type: 'click' }, 0)
-    expect(b.send({ type: 'click' }, 800)).toContainEqual({ type: 'talkStarted' })
+    b.send({ type: 'talk' }, 0)
+    expect(b.send({ type: 'talk' }, 800)).toContainEqual({ type: 'talkStarted' })
     b.tick(1200, world)
     expect(b.state).toBe('talk')
   })
 
-  it('bỏ qua click khi đang rơi', () => {
+  it('bỏ qua talk khi đang rơi', () => {
     const b = new PetBehavior({ foot: { x: 900, y: 200 } }, {}, 0, sequence(0.99))
     b.tick(16, world)
     expect(b.state).toBe('fall')
-    b.send({ type: 'click' }, 20)
+    b.send({ type: 'talk' }, 20)
     expect(b.state).toBe('fall')
   })
 
@@ -196,5 +196,40 @@ describe('PetBehavior', () => {
     const b = new PetBehavior(onFloor, {}, 0, sequence(0.99))
     expect(b.send({ type: 'dragStart' }, 0)).toEqual([{ type: 'stateChanged', from: 'idle', to: 'drag' }])
     expect(b.send({ type: 'dragEnd' }, 10)).toEqual([{ type: 'stateChanged', from: 'drag', to: 'fall' }])
+  })
+})
+
+describe('PetBehavior talk', () => {
+  it('nói theo thời lượng được truyền vào', () => {
+    const b = new PetBehavior({ foot: { x: 900, y: 1000 } }, { talkDurationMs: 1000 }, 0, () => 0.99)
+    b.send({ type: 'talk', durationMs: 5000 }, 0)
+    b.tick(4000, { minX: 100, maxX: 1800, floorY: 1000 })
+    expect(b.state).toBe('talk')
+    b.tick(5000, { minX: 100, maxX: 1800, floorY: 1000 })
+    expect(b.state).toBe('idle')
+  })
+
+  it('nói khi đang ngủ thì thức dậy để nói', () => {
+    const b = new PetBehavior({ foot: { x: 900, y: 1000 } }, {}, 0, () => 0.99)
+    b.send({ type: 'userIdle' }, 0)
+    b.send({ type: 'talk' }, 10)
+    expect(b.state).toBe('talk')
+  })
+})
+
+describe('PetBehavior quiet', () => {
+  it('ngừng nói sớm thì về idle ngay, không phát talkStarted', () => {
+    const b = new PetBehavior({ foot: { x: 900, y: 1000 } }, {}, 0, () => 0.99)
+    b.send({ type: 'talk', durationMs: 60_000 }, 0)
+    const effects = b.send({ type: 'quiet' }, 100)
+    expect(b.state).toBe('idle')
+    expect(effects).toEqual([{ type: 'stateChanged', from: 'talk', to: 'idle' }])
+  })
+
+  it('quiet khi không nói thì không làm gì', () => {
+    const b = new PetBehavior({ foot: { x: 900, y: 1000 } }, {}, 0, () => 0.99)
+    b.send({ type: 'dragStart' }, 0)
+    expect(b.send({ type: 'quiet' }, 10)).toEqual([])
+    expect(b.state).toBe('drag')
   })
 })

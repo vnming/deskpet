@@ -13,6 +13,11 @@ const api: SettingsApi = {
   updateCharacter: (id, patch) => invoke(IPC.settingsUpdateCharacter, { id, patch }),
   previewScale: (id, scale) => send(IPC.settingsPreviewScale, { id, scale }),
   updateSettings: (patch) => invoke(IPC.settingsUpdateSettings, patch),
+  previewSpeech: (request) => invoke(IPC.settingsPreviewSpeech, request),
+  saveReminder: (id, input) => invoke(IPC.settingsSaveReminder, { id, input }),
+  deleteReminder: (id) => invoke(IPC.settingsDeleteReminder, { id }),
+  testReminder: (id) => invoke(IPC.settingsTestReminder, { id }),
+  pomodoro: (action) => invoke(IPC.settingsPomodoro, { action }),
   onConfigChanged: (cb) => subscribe(IPC.settingsConfigChanged, cb)
 }
 

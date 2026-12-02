@@ -2,12 +2,14 @@
 //  1. Người gửi đúng loại cửa sổ (pet chỉ gọi kênh pet, settings chỉ gọi kênh settings).
 //  2. Dữ liệu đầu vào đúng kiểu (renderer không được tin tưởng tuyệt đối).
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { IPC, type AppInfo, type InvokeChannel, type InvokeMap, type SendChannel, type SendMap } from '../shared/ipc'
-import type { AppSettings } from '../shared/types'
+import type { AppSettings, SettingsPatch } from '../shared/types'
 import type { CharacterImporter } from './CharacterImporter'
 import type { ConfigStore } from './ConfigStore'
 import type { PetManager } from './PetManager'
+import type { ReminderService } from './ReminderService'
 import type { SettingsWindow } from './SettingsWindow'
 
 export interface IpcDeps {
@@ -16,7 +18,8 @@ export interface IpcDeps {
   settingsWindow: SettingsWindow
   importer: CharacterImporter
   appInfo: AppInfo
-  applySettings(patch: Partial<AppSettings>): AppSettings
+  reminders: ReminderService
+  applySettings(patch: SettingsPatch): AppSettings
   removeCharacter(id: string): Promise<void>
 }
 
@@ -47,6 +50,7 @@ function on<C extends SendChannel>(
 }
 
 const IdReq = z.object({ id: z.string().min(1).max(100) })
+const DialogueLines = z.array(z.string().max(1000)).max(200)
 const PatchReq = z.object({
   id: z.string().min(1).max(100),
   patch: z
@@ -54,7 +58,15 @@ const PatchReq = z.object({
       name: z.string().max(200),
       scale: z.number().finite(),
       flipped: z.boolean(),
-      anchor: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })
+      anchor: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }),
+      dialogue: z.object({
+        idle: DialogueLines,
+        click: DialogueLines,
+        drag: DialogueLines,
+        morning: DialogueLines
+      })
+        .partial()
+        .strict()
     })
     .partial()
     .strict()
@@ -66,10 +78,51 @@ const SettingsReq = z
     petVisible: z.boolean(),
     wanderEnabled: z.boolean(),
     walkSpeed: z.number().finite(),
-    sleepAfterMinutes: z.number().int().min(0).max(24 * 60)
+    sleepAfterMinutes: z.number().int().min(0).max(24 * 60),
+    bubble: z
+      .object({
+        fontFamily: z.string().max(64),
+        fontSize: z.number().finite(),
+        textColor: z.string().max(16),
+        backgroundColor: z.string().max(16),
+        durationSeconds: z.number().finite(),
+        typingSpeed: z.number().finite()
+      })
+      .partial()
+      .strict(),
+    chatIntervalMinutes: z.number().int().min(0).max(24 * 60),
+    soundVolume: z.number().finite(),
+    pomodoro: z
+      .object({
+        workMinutes: z.number().finite(),
+        shortBreakMinutes: z.number().finite(),
+        longBreakMinutes: z.number().finite(),
+        cyclesBeforeLongBreak: z.number().finite()
+      })
+      .partial()
+      .strict(),
+    doNotDisturbUntil: z.number().nullable()
   })
   .partial()
   .strict()
+const ReminderInputReq = z
+  .object({
+    text: z.string().trim().min(1).max(300),
+    enabled: z.boolean(),
+    repeat: z.enum(['once', 'daily', 'weekly']),
+    date: z.string().max(10),
+    time: z.string().max(5),
+    weekdays: z.array(z.number().int().min(0).max(6)).max(7),
+    sound: z.boolean(),
+    notify: z.boolean()
+  })
+  .strict()
+const SaveReminderReq = z.object({ id: z.string().min(1).max(100).nullable(), input: ReminderInputReq })
+const PreviewSpeechReq = z.union([
+  z.object({ text: z.string().min(1).max(300) }).strict(),
+  z.object({ group: z.enum(['idle', 'click', 'drag', 'morning']) }).strict()
+])
+const PomodoroReq = z.object({ action: z.enum(['start', 'stop', 'skip']) })
 const PetInputReq = z.discriminatedUnion('type', [
   z.object({ type: z.literal('dragStart') }),
   z.object({ type: z.literal('dragEnd') }),
@@ -93,6 +146,24 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   )
 
   on(IPC.petInput, fromPet, (input, event) => pets.handleInput(event.sender.id, input), PetInputReq)
+
+  on(
+    IPC.petBubbleReady,
+    fromPet,
+    ({ id, width, height }, event) => pets.bubbleReady(event.sender.id, id, { width, height }),
+    z.object({
+      id: z.number().int(),
+      width: z.number().finite().min(1).max(2000),
+      height: z.number().finite().min(1).max(2000)
+    })
+  )
+
+  on(
+    IPC.petBubbleClosed,
+    fromPet,
+    ({ id, reason }, event) => pets.bubbleClosed(event.sender.id, id, reason),
+    z.object({ id: z.number().int(), reason: z.enum(['timeout', 'dismiss', 'done', 'snooze']) })
+  )
 
   // ----- Settings -----
   handle(IPC.settingsGetConfig, fromSettings, () => store.get())
@@ -118,6 +189,34 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   })
 
   handle(IPC.settingsUpdateSettings, fromSettings, (req) => deps.applySettings(SettingsReq.parse(req)))
+
+  handle(IPC.settingsPreviewSpeech, fromSettings, (req) => {
+    const request = PreviewSpeechReq.parse(req)
+    return 'text' in request ? pets.say(request.text) : pets.speakGroup(request.group)
+  })
+
+  handle(IPC.settingsSaveReminder, fromSettings, (req) => {
+    const { id, input } = SaveReminderReq.parse(req)
+    const now = Date.now()
+    const saved = id ? store.updateReminder(id, input, now) : store.addReminder(input, randomUUID(), now)
+    deps.reminders.check()
+    return saved
+  })
+
+  handle(IPC.settingsDeleteReminder, fromSettings, (req) => {
+    store.removeReminder(IdReq.parse(req).id)
+  })
+
+  handle(IPC.settingsTestReminder, fromSettings, (req) => {
+    deps.reminders.test(IdReq.parse(req).id)
+  })
+
+  handle(IPC.settingsPomodoro, fromSettings, (req) => {
+    const { action } = PomodoroReq.parse(req)
+    if (action === 'start') deps.reminders.pomodoroStart()
+    else if (action === 'stop') deps.reminders.pomodoroStop()
+    else deps.reminders.pomodoroSkip()
+  })
 
   on(
     IPC.settingsPreviewScale,

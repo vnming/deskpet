@@ -34,3 +34,44 @@ export function clampScale(scale: number): number {
 export function characterAssetUrl(characterId: string, imageFile: string): string {
   return `${ASSET_SCHEME}://${ASSET_HOST_CHARACTERS}/${encodeURIComponent(characterId)}/${encodeURIComponent(imageFile)}`
 }
+
+// ---------- Lời thoại & bong bóng ----------
+
+/** Font có đủ dấu tiếng Việt, có sẵn trên Windows 10/11. */
+export const BUBBLE_FONTS = [
+  'Segoe UI',
+  'Arial',
+  'Tahoma',
+  'Verdana',
+  'Times New Roman',
+  'Comic Sans MS',
+  'Consolas'
+] as const
+
+export const BUBBLE_FONT_SIZE_MIN = 11
+export const BUBBLE_FONT_SIZE_MAX = 28
+export const BUBBLE_DURATION_MIN = 2
+export const BUBBLE_DURATION_MAX = 30
+export const TYPING_SPEED_MAX = 80
+
+/** Lựa chọn "tự nói chuyện" (phút). 0 = tắt. */
+export const CHAT_INTERVAL_OPTIONS = [0, 2, 5, 10, 15, 30, 60] as const
+
+/** Số dòng/độ dài tối đa của một nhóm lời thoại. */
+export const DIALOGUE_MAX_LINES = 50
+export const DIALOGUE_MAX_LENGTH = 200
+
+/** Hoãn nhắc việc bao nhiêu phút khi bấm "Hoãn". */
+export const SNOOZE_MINUTES = 5
+
+/** Lựa chọn Không làm phiền trong menu (phút). */
+export const DND_OPTIONS_MINUTES = [30, 60, 120] as const
+/** Giá trị doNotDisturbUntil cho "tới khi tắt". */
+export const DND_FOREVER = 8_640_000_000_000_000
+
+export const DIALOGUE_GROUP_LABELS = {
+  idle: 'Khi rảnh (ngẫu nhiên)',
+  click: 'Khi được click',
+  drag: 'Khi bị kéo',
+  morning: 'Chào buổi sáng'
+} as const

@@ -92,6 +92,56 @@ export function worldFor(profile: LayoutProfile, workArea: Rect, scale = profile
   }
 }
 
+// ---------- Bong bóng thoại ----------
+
+/** Chiều cao mũi nhọn bong bóng và khoảng hở tới đầu nhân vật (DIP). */
+export const BUBBLE_TAIL = 10
+export const BUBBLE_GAP = 2
+/** Khoảng cách tối thiểu từ bong bóng tới mép vùng làm việc. */
+export const BUBBLE_MARGIN = 6
+/** Mũi nhọn cách mép bong bóng tối thiểu (để không lòi ra ngoài góc bo). */
+const TAIL_INSET = 16
+
+export interface BubblePlacement {
+  /** Bounds cửa sổ (DIP, số nguyên) chứa cả ảnh và bong bóng. */
+  window: Rect
+  placement: 'above' | 'below'
+  /** Mép trái bong bóng so với tâm ngang của ảnh. */
+  offsetX: number
+  /** Vị trí mũi nhọn tính từ mép trái bong bóng. */
+  tailX: number
+}
+
+/**
+ * Đặt bong bóng phía trên ảnh (hoặc phía dưới nếu không đủ chỗ), dịch ngang để không tràn
+ * khỏi vùng làm việc khi nhân vật đứng sát mép.
+ *
+ * Cửa sổ được nới ĐỐI XỨNG quanh tâm ảnh: renderer chỉ cần canh giữa ảnh bằng CSS, nên ảnh
+ * không bị giật khi cửa sổ đổi kích thước (setBounds và lần vẽ của renderer không đồng bộ).
+ */
+export function placeBubble(sprite: Rect, bubble: Size, workArea: Rect): BubblePlacement {
+  const cx = sprite.x + sprite.width / 2
+  const minLeft = workArea.x + BUBBLE_MARGIN
+  const maxLeft = workArea.x + workArea.width - BUBBLE_MARGIN - bubble.width
+  const left = maxLeft < minLeft ? minLeft : Math.min(maxLeft, Math.max(minLeft, cx - bubble.width / 2))
+
+  const extra = bubble.height + BUBBLE_TAIL + BUBBLE_GAP
+  const placement = sprite.y - extra >= workArea.y ? 'above' : 'below'
+
+  const reach = Math.max(cx - left, left + bubble.width - cx)
+  const pad = Math.max(0, Math.ceil(reach - sprite.width / 2))
+  const window: Rect = {
+    x: sprite.x - pad,
+    y: placement === 'above' ? sprite.y - extra : sprite.y,
+    width: sprite.width + 2 * pad,
+    height: sprite.height + extra
+  }
+
+  const tailMin = Math.min(TAIL_INSET, bubble.width / 2)
+  const tailX = Math.min(bubble.width - tailMin, Math.max(tailMin, cx - left))
+  return { window, placement, offsetX: left - cx, tailX }
+}
+
 export function rectContains(rect: Rect, point: Point): boolean {
   return (
     point.x >= rect.x && point.x <= rect.x + rect.width && point.y >= rect.y && point.y <= rect.y + rect.height

@@ -8,6 +8,11 @@ export interface Point {
 /** Điểm neo chuẩn hoá 0..1 trên ảnh gốc (mặc định: giữa cạnh dưới = chân nhân vật). */
 export type Anchor = Point
 
+/** Các nhóm lời thoại của một nhân vật. */
+export type DialogueGroup = 'idle' | 'click' | 'drag' | 'morning'
+
+export type Dialogue = Record<DialogueGroup, string[]>
+
 export interface CharacterProfile {
   id: string
   name: string
@@ -23,7 +28,67 @@ export interface CharacterProfile {
   /** Vị trí điểm neo trên màn hình (DIP). null = vị trí mặc định. */
   position: Point | null
   createdAt: number
+  dialogue: Dialogue
 }
+
+/** Kiểu chữ và màu của bong bóng thoại. */
+export interface BubbleStyle {
+  fontFamily: string
+  /** Cỡ chữ, px. */
+  fontSize: number
+  textColor: string
+  backgroundColor: string
+  /** Thời gian bong bóng còn hiện sau khi gõ xong, giây. */
+  durationSeconds: number
+  /** Tốc độ gõ chữ, ký tự/giây. 0 = hiện ngay toàn bộ. */
+  typingSpeed: number
+}
+
+export interface PomodoroConfig {
+  workMinutes: number
+  shortBreakMinutes: number
+  longBreakMinutes: number
+  /** Sau bao nhiêu phiên làm việc thì nghỉ dài. */
+  cyclesBeforeLongBreak: number
+}
+
+export type PomodoroPhase = 'work' | 'shortBreak' | 'longBreak'
+
+export interface PomodoroState {
+  phase: PomodoroPhase
+  startedAt: number
+  endsAt: number
+  /** Số phiên làm việc đã hoàn thành trong chuỗi hiện tại. */
+  completedWork: number
+}
+
+export type ReminderRepeat = 'once' | 'daily' | 'weekly'
+
+export interface Reminder {
+  id: string
+  /** Nội dung nhân vật sẽ nói. */
+  text: string
+  enabled: boolean
+  repeat: ReminderRepeat
+  /** Ngày (YYYY-MM-DD, giờ địa phương), chỉ dùng cho `once`. */
+  date: string
+  /** Giờ (HH:mm, giờ địa phương). */
+  time: string
+  /** Thứ trong tuần cho `weekly`: 0 = Chủ nhật … 6 = Thứ bảy. */
+  weekdays: number[]
+  /** Phát âm thanh khi nhắc. */
+  sound: boolean
+  /** Hiện thông báo Windows khi nhắc. */
+  notify: boolean
+  createdAt: number
+  /** Lần nhắc gần nhất (epoch ms). */
+  lastFiredAt: number | null
+  /** Đang hoãn tới thời điểm này (epoch ms). */
+  snoozedUntil: number | null
+}
+
+/** Các trường của lời nhắc mà Settings được phép sửa. */
+export type ReminderInput = Pick<Reminder, 'text' | 'enabled' | 'repeat' | 'date' | 'time' | 'weekdays' | 'sound' | 'notify'>
 
 export interface AppSettings {
   autoStart: boolean
@@ -34,6 +99,22 @@ export interface AppSettings {
   walkSpeed: number
   /** Ngủ sau khi người dùng rảnh bao nhiêu phút. 0 = không bao giờ ngủ. */
   sleepAfterMinutes: number
+  bubble: BubbleStyle
+  /** Tự nói một câu ngẫu nhiên mỗi bao nhiêu phút. 0 = tắt. */
+  chatIntervalMinutes: number
+  /** Âm lượng âm thanh nhắc việc, 0–1. */
+  soundVolume: number
+  pomodoro: PomodoroConfig
+  /** Không làm phiền tới thời điểm này (epoch ms). null = tắt. */
+  doNotDisturbUntil: number | null
+  /** Ngày đã chào buổi sáng gần nhất (YYYY-MM-DD). */
+  lastMorningGreeting: string | null
+}
+
+/** Bản vá cài đặt: các object lồng nhau (bubble, pomodoro) được gộp từng trường. */
+export type SettingsPatch = Partial<Omit<AppSettings, 'bubble' | 'pomodoro'>> & {
+  bubble?: Partial<BubbleStyle>
+  pomodoro?: Partial<PomodoroConfig>
 }
 
 export interface AppConfig {
@@ -41,10 +122,16 @@ export interface AppConfig {
   activeCharacterId: string | null
   characters: CharacterProfile[]
   settings: AppSettings
+  reminders: Reminder[]
+  /** Phiên pomodoro đang chạy, lưu lại để tiếp tục sau khi khởi động lại. */
+  pomodoro: PomodoroState | null
 }
 
 /** Các trường của nhân vật mà Settings được phép sửa. */
-export type CharacterPatch = Partial<Pick<CharacterProfile, 'name' | 'scale' | 'flipped' | 'anchor'>>
+export type CharacterPatch = Partial<Pick<CharacterProfile, 'name' | 'scale' | 'flipped' | 'anchor'>> & {
+  /** Chỉ các nhóm được gửi mới bị thay. */
+  dialogue?: Partial<Dialogue>
+}
 
 /** Trạng thái hành vi mà renderer dùng để chọn hiệu ứng. */
 export type PetVisualState = 'idle' | 'walk' | 'talk' | 'drag' | 'fall' | 'sleep'
@@ -56,4 +143,38 @@ export interface PetViewModel {
   /** Lật ngang ảnh khi hiển thị (đã tính cả hướng đi). */
   flipped: boolean
   state: PetVisualState
+  bubbleStyle: BubbleStyle
+  soundVolume: number
 }
+
+/** Nút bấm trong bong bóng (dùng cho nhắc việc). */
+export type BubbleAction = 'done' | 'snooze'
+
+/** Một câu nhân vật cần nói. */
+export interface SpeechRequest {
+  id: number
+  text: string
+  kind: 'chat' | 'reminder'
+  /** Nút bấm hiển thị trong bong bóng. */
+  actions: BubbleAction[]
+  /** Phát âm thanh khi bắt đầu nói. */
+  sound: boolean
+  /** true = giữ bong bóng tới khi người dùng bấm (nhắc việc). */
+  sticky: boolean
+}
+
+/** Bố cục cửa sổ nhân vật khi có/không có bong bóng (đơn vị DIP = CSS px). */
+export interface PetLayout {
+  spriteWidth: number
+  spriteHeight: number
+  bubble: {
+    id: number
+    placement: 'above' | 'below'
+    /** Lệch mép trái bong bóng so với tâm ngang của ảnh. */
+    offsetX: number
+    /** Vị trí mũi nhọn, tính từ mép trái bong bóng. */
+    tailX: number
+  } | null
+}
+
+export type BubbleCloseReason = 'timeout' | 'dismiss' | BubbleAction

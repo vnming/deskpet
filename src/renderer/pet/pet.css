@@ -15,12 +15,144 @@ body {
   -webkit-user-select: none;
 }
 
-#pet {
+body {
   position: relative;
-  width: 100vw;
-  height: 100vh;
+  /* Khớp với BUBBLE_TAIL + BUBBLE_GAP trong src/main/petLayout.ts. */
+  --tail: 10px;
+  --gap: 2px;
+}
+
+/*
+ * Ảnh: canh giữa ngang + bám đáy. --sw/--sh chỉ được đặt (px) khi cửa sổ lớn hơn ảnh vì có bong bóng;
+ * còn lại ảnh chiếm 100% cửa sổ.
+ */
+#pet {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: var(--sw, 100%);
+  height: var(--sh, 100%);
+  margin-left: calc(var(--sw, 100%) / -2);
   /* Co giãn quanh chân nhân vật để không bị cắt khỏi cửa sổ. */
   transform-origin: 50% 100%;
+}
+
+body[data-placement='below'] #pet {
+  top: 0;
+  bottom: auto;
+}
+
+/* ---------- Bong bóng thoại ---------- */
+#bubble {
+  position: absolute;
+  left: calc(50% + var(--bx, 0px));
+  bottom: calc(var(--sh, 100%) + var(--tail) + var(--gap));
+  box-sizing: border-box;
+  width: max-content;
+  max-width: var(--b-max, 17em);
+  padding: 0.5em 0.8em;
+  border: 1.5px solid rgb(0 0 0 / 0.16);
+  border-radius: 14px;
+  background: var(--b-bg, #fffaf2);
+  color: var(--b-fg, #2b2622);
+  font-family: var(--b-font, 'Segoe UI', system-ui, sans-serif);
+  font-size: var(--b-size, 14px);
+  line-height: 1.4;
+  visibility: hidden;
+  pointer-events: none;
+  cursor: default;
+}
+
+#bubble.measuring {
+  left: 0;
+  top: 0;
+  bottom: auto;
+}
+
+#bubble.shown {
+  visibility: visible;
+  pointer-events: auto;
+  animation: bubble-in 160ms ease-out;
+}
+
+body[data-placement='below'] #bubble {
+  top: calc(var(--sh, 100%) + var(--tail) + var(--gap));
+  bottom: auto;
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Mũi nhọn: hình vuông xoay 45°, cùng màu nền và viền, trỏ về phía nhân vật. */
+#bubble::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--tail-x, 50%) - 7px);
+  bottom: -8px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  border: inherit;
+  border-top: none;
+  border-left: none;
+  transform: rotate(45deg);
+}
+
+#bubble[data-placement='below']::after {
+  top: -8px;
+  bottom: auto;
+  transform: rotate(-135deg);
+}
+
+.bubble-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Phần chưa gõ vẫn chiếm chỗ (để bong bóng không đổi cỡ khi gõ) nhưng trong suốt. */
+.bubble-rest {
+  visibility: hidden;
+}
+
+.bubble-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 0.45em;
+}
+
+.bubble-actions[hidden] {
+  display: none;
+}
+
+.bubble-actions button {
+  padding: 3px 10px;
+  border: 1px solid rgb(0 0 0 / 0.2);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.7);
+  color: inherit;
+  font: inherit;
+  font-size: 0.86em;
+  cursor: pointer;
+}
+
+.bubble-actions button.primary {
+  border-color: #d9661f;
+  background: #d9661f;
+  color: #fff;
+}
+
+.bubble-actions button:hover {
+  filter: brightness(0.95);
 }
 
 #sprite {

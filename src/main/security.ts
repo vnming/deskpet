@@ -14,5 +14,24 @@ export function installNavigationGuards(): void {
       if (!app.isPackaged && devUrl && url.startsWith(devUrl)) return // HMR reload
       event.preventDefault()
     })
+
+    // Bản dev: in lỗi/cảnh báo của renderer ra terminal để dễ gỡ lỗi.
+    if (!app.isPackaged) {
+      contents.on('console-message', (event) => {
+        const { level, message, sourceId, lineNumber } = event as unknown as {
+          level: string
+          message: string
+          sourceId: string
+          lineNumber: number
+        }
+        if (level === 'warning' || level === 'error') {
+          console.log(`[renderer:${level}] ${message} (${sourceId}:${lineNumber})`)
+        }
+      })
+      contents.on('render-process-gone', (_e, details) => console.error('[renderer] gone:', details.reason))
+      contents.on('did-fail-load', (_e, code, description, url) =>
+        console.error(`[renderer] load failed ${code} ${description} ${url}`)
+      )
+    }
   })
 }

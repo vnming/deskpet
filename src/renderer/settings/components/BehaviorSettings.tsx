@@ -40,7 +40,7 @@ export function BehaviorSettings({ settings }: Props): React.JSX.Element {
 
   return (
     <section className="card general" aria-labelledby="behavior-title">
-      <h2 id="behavior-title">Hành vi</h2>
+      <h3 id="behavior-title">Hành vi</h3>
 
       <label className="switch-row">
         <input

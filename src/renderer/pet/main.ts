@@ -1,15 +1,20 @@
 // Renderer của cửa sổ nhân vật (vanilla TS cho nhẹ).
-// Nhiệm vụ: hiển thị ảnh, hiệu ứng theo trạng thái, hit-test alpha, chuyển thao tác chuột lên main.
-// Vị trí cửa sổ và máy trạng thái do main quản lý (xem src/main/PetWindow.ts).
+// Nhiệm vụ: hiển thị ảnh + bong bóng, hiệu ứng theo trạng thái, hit-test, chuyển thao tác chuột lên main.
+// Vị trí cửa sổ, máy trạng thái và bố cục bong bóng do main quản lý (xem src/main/PetWindow.ts).
+//
+// Bố cục: ảnh luôn canh giữa theo chiều ngang và bám đáy (hoặc đỉnh khi bong bóng ở dưới) bằng CSS,
+// nên khi main nới/thu cửa sổ để chứa bong bóng, ảnh không bị giật dù lần vẽ và setBounds không đồng bộ.
 import type { PetEffect } from '../../shared/ipc'
-import type { PetViewModel, PetVisualState } from '../../shared/types'
+import type { PetLayout, PetViewModel, PetVisualState } from '../../shared/types'
 import { buildAlphaMask, hitTest, type AlphaMask } from './alphaMask'
+import { SpeechBubble } from './bubble'
 import './pet.css'
 
 /** Kéo quá ngưỡng này (px) mới tính là kéo thả, nhỏ hơn là click. */
 const DRAG_THRESHOLD = 4
 
 const api = window.petApi
+const root = document.documentElement
 const pet = document.getElementById('pet') as HTMLDivElement
 const sprite = document.createElement('img')
 sprite.id = 'sprite'
@@ -25,18 +30,40 @@ let mask: AlphaMask | null = null
 let flipped = false
 let currentUrl = ''
 let state: PetVisualState = 'idle'
+let volume = 0.7
 /** Trạng thái hiện tại của setIgnoreMouseEvents (mặc định main đặt là true). */
 let ignoringMouse = true
 /** Đang nhấn chuột trái trên nhân vật. */
 let press: { x: number; y: number; pointerId: number } | null = null
 let dragging = false
+/** Kích thước ảnh chờ cửa sổ thu về để bỏ ghim (xem unpinWhenWindowFits). */
+let pendingUnpin: { width: number; height: number } | null = null
+
+const chime = new Audio(new URL('../sounds/chime.wav', location.href).href)
+chime.preload = 'auto'
+
+const bubble = new SpeechBubble({
+  ready: (id, width, height) => api.bubbleReady(id, width, height),
+  closed: (id, reason) => {
+    api.bubbleClosed(id, reason)
+    refreshInteractive()
+  },
+  playSound: () => {
+    chime.volume = volume
+    chime.currentTime = 0
+    void chime.play().catch(() => undefined)
+  }
+})
+document.body.append(bubble.el)
 
 // ---------- hiển thị ----------
 
 async function applyView(view: PetViewModel): Promise<void> {
   flipped = view.flipped
+  volume = view.soundVolume
   pet.classList.toggle('flipped', flipped)
   setState(view.state)
+  bubble.applyStyle(view.bubbleStyle)
 
   if (view.imageUrl === currentUrl) return
   currentUrl = view.imageUrl
@@ -51,6 +78,40 @@ async function applyView(view: PetViewModel): Promise<void> {
   }
   if (!sprite.isConnected) pet.append(sprite, zzz)
   if (currentUrl === view.imageUrl) mask = buildAlphaMask(sprite)
+}
+
+/**
+ * Ghim kích thước ảnh bằng px khi có bong bóng (cửa sổ lớn hơn ảnh).
+ * Khi không có bong bóng, ảnh chiếm 100% cửa sổ, nên đổi cỡ nhân vật luôn khớp với cửa sổ.
+ */
+function pinSprite(width: number, height: number): void {
+  pendingUnpin = null
+  root.style.setProperty('--sw', `${width}px`)
+  root.style.setProperty('--sh', `${height}px`)
+}
+
+function unpinWhenWindowFits(): void {
+  if (pendingUnpin && window.innerWidth === pendingUnpin.width && window.innerHeight === pendingUnpin.height) {
+    pendingUnpin = null
+    root.style.removeProperty('--sw')
+    root.style.removeProperty('--sh')
+  }
+}
+window.addEventListener('resize', unpinWhenWindowFits)
+
+function applyLayout(layout: PetLayout): void {
+  if (layout.bubble) {
+    pinSprite(layout.spriteWidth, layout.spriteHeight)
+    document.body.dataset.placement = layout.bubble.placement
+  } else {
+    // Giữ ghim tới khi cửa sổ thật sự thu về đúng cỡ ảnh, tránh ảnh bị kéo giãn một khung hình.
+    pinSprite(layout.spriteWidth, layout.spriteHeight)
+    pendingUnpin = { width: layout.spriteWidth, height: layout.spriteHeight }
+    delete document.body.dataset.placement
+    unpinWhenWindowFits()
+  }
+  bubble.applyLayout(layout)
+  refreshInteractive()
 }
 
 function setState(next: PetVisualState): void {
@@ -81,44 +142,64 @@ function applyEffect(effect: PetEffect): void {
 
 // ---------- chuột ----------
 
-/** Chuột có đang nằm trên pixel đặc của nhân vật không. */
-function isOverCharacter(clientX: number, clientY: number): boolean {
-  const u = clientX / window.innerWidth
-  const v = clientY / window.innerHeight
-  if (!mask) return u >= 0 && u < 1 && v >= 0 && v < 1 // chưa có mặt nạ: dùng hình chữ nhật
-  return hitTest(mask, u, v, flipped)
+type Region = 'pet' | 'bubble' | null
+
+let lastPointer: { x: number; y: number } | null = null
+
+/** Chuột đang ở trên bong bóng, trên pixel đặc của nhân vật, hay vùng trong suốt. */
+function regionAt(clientX: number, clientY: number): Region {
+  if (bubble.visible) {
+    const r = bubble.el.getBoundingClientRect()
+    if (clientX >= r.left && clientX < r.right && clientY >= r.top && clientY < r.bottom) return 'bubble'
+  }
+  // offset* bỏ qua transform của animation: dùng khung "gốc" của ảnh.
+  const u = (clientX - pet.offsetLeft) / pet.offsetWidth
+  const v = (clientY - pet.offsetTop) / pet.offsetHeight
+  if (u < 0 || u >= 1 || v < 0 || v >= 1) return null
+  if (!mask) return 'pet' // chưa có mặt nạ: dùng hình chữ nhật
+  return hitTest(mask, u, v, flipped) ? 'pet' : null
 }
 
-function setInteractive(interactive: boolean): void {
+function setInteractive(interactive: boolean, region: Region = null): void {
   const ignore = !interactive
   if (ignore !== ignoringMouse) {
     ignoringMouse = ignore
     api.setIgnoreMouse(ignore) // chỉ gửi IPC khi trạng thái đổi
   }
-  document.body.style.cursor = dragging ? 'grabbing' : interactive ? 'grab' : ''
+  document.body.style.cursor = dragging ? 'grabbing' : region === 'pet' ? 'grab' : ''
+}
+
+/** Bố cục vừa đổi (bong bóng hiện/ẩn): tính lại vùng dưới con trỏ. */
+function refreshInteractive(): void {
+  if (press || !lastPointer) return
+  const region = regionAt(lastPointer.x, lastPointer.y)
+  setInteractive(region !== null, region)
 }
 
 // Khi đang ignore, Electron vẫn chuyển tiếp mousemove (forward: true) nên ta biết chuột ở đâu.
 window.addEventListener('mousemove', (e) => {
+  lastPointer = { x: e.clientX, y: e.clientY }
   if (press) return // đang nhấn: giữ cửa sổ nhận chuột
-  setInteractive(isOverCharacter(e.clientX, e.clientY))
+  const region = regionAt(e.clientX, e.clientY)
+  setInteractive(region !== null, region)
 })
-document.documentElement.addEventListener('mouseleave', () => {
+root.addEventListener('mouseleave', () => {
+  lastPointer = null
   if (!press) setInteractive(false)
 })
 
 window.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || !isOverCharacter(e.clientX, e.clientY)) return
+  if (e.button !== 0 || regionAt(e.clientX, e.clientY) !== 'pet') return
   press = { x: e.screenX, y: e.screenY, pointerId: e.pointerId }
   // Giữ sự kiện chuột kể cả khi con trỏ vượt ra ngoài cửa sổ trong lúc kéo.
-  document.documentElement.setPointerCapture(e.pointerId)
+  root.setPointerCapture(e.pointerId)
 })
 
 window.addEventListener('pointermove', (e) => {
   if (!press || dragging || e.pointerId !== press.pointerId) return
   if (Math.hypot(e.screenX - press.x, e.screenY - press.y) >= DRAG_THRESHOLD) {
     dragging = true
-    setInteractive(true)
+    setInteractive(true, 'pet')
     api.sendInput({ type: 'dragStart' })
   }
 })
@@ -129,23 +210,28 @@ function endPress(e: PointerEvent, canceled: boolean): void {
   else if (!canceled) api.sendInput({ type: 'click' })
   press = null
   dragging = false
-  if (document.documentElement.hasPointerCapture(e.pointerId)) {
-    document.documentElement.releasePointerCapture(e.pointerId)
-  }
-  setInteractive(isOverCharacter(e.clientX, e.clientY))
+  if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId)
+  const region = regionAt(e.clientX, e.clientY)
+  setInteractive(region !== null, region)
 }
 window.addEventListener('pointerup', (e) => endPress(e, false))
 window.addEventListener('pointercancel', (e) => endPress(e, true))
 
 window.addEventListener('contextmenu', (e) => {
   e.preventDefault()
-  if (!dragging && isOverCharacter(e.clientX, e.clientY)) api.sendInput({ type: 'contextMenu' })
+  if (!dragging && regionAt(e.clientX, e.clientY) === 'pet') api.sendInput({ type: 'contextMenu' })
 })
 
 // ---------- khởi động ----------
 
 api.onViewChanged((view) => void applyView(view))
 api.onEffect(applyEffect)
+api.onLayout(applyLayout)
+api.onSay((request) => {
+  // Nếu chưa có bong bóng: ghim ảnh theo cỡ cửa sổ hiện tại trước khi main nới cửa sổ.
+  if (!bubble.visible && !pendingUnpin) pinSprite(window.innerWidth, window.innerHeight)
+  bubble.start(request)
+})
 void api.getView().then((view) => {
   if (view) void applyView(view)
 })
