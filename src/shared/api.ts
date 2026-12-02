@@ -1,5 +1,5 @@
 // API mà preload expose ra renderer qua contextBridge.
-import type { AppInfo, ImportResult } from './ipc'
+import type { AppInfo, ImportResult, PetEffect, PetInput } from './ipc'
 import type { AppConfig, AppSettings, CharacterPatch, CharacterProfile, PetViewModel } from './types'
 
 export type Unsubscribe = () => void
@@ -7,6 +7,8 @@ export type Unsubscribe = () => void
 export interface PetApi {
   getView(): Promise<PetViewModel | null>
   setIgnoreMouse(ignore: boolean): void
+  sendInput(input: PetInput): void
+  onEffect(cb: (effect: PetEffect) => void): Unsubscribe
   onViewChanged(cb: (view: PetViewModel) => void): Unsubscribe
 }
 

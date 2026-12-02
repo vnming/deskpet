@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { BehaviorSettings } from './components/BehaviorSettings'
 import { CharacterDetail } from './components/CharacterDetail'
 import { CharacterList } from './components/CharacterList'
 import { GeneralSettings } from './components/GeneralSettings'
@@ -81,6 +82,7 @@ export function App(): React.JSX.Element {
           </section>
         )}
 
+        <BehaviorSettings settings={config.settings} />
         <GeneralSettings settings={config.settings} appInfo={appInfo} />
       </main>
     </div>

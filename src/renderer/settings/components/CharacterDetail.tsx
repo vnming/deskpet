@@ -94,6 +94,7 @@ export function CharacterDetail({ character, isActive, petVisible, onError }: Pr
           >
             ⇋ Lật ngang
           </button>
+          <span className="muted">Bật nếu nhân vật đi giật lùi (ảnh gốc nhìn sang trái).</span>
         </div>
 
         {isActive && !petVisible && (

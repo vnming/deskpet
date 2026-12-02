@@ -2,7 +2,7 @@
 // Nguyên tắc: dữ liệu hỏng KHÔNG làm app crash. Trường sai -> giá trị mặc định,
 // nhân vật hỏng -> bị loại bỏ, phần còn lại giữ nguyên.
 import { z } from 'zod'
-import { clampScale } from '../../shared/constants'
+import { WALK_SPEED_MAX, WALK_SPEED_MIN, clampScale } from '../../shared/constants'
 import type { AppConfig, AppSettings, CharacterProfile } from '../../shared/types'
 
 export const CONFIG_VERSION = 1
@@ -11,7 +11,10 @@ export const DEFAULT_ANCHOR = { x: 0.5, y: 1 } as const
 
 export const DEFAULT_SETTINGS: AppSettings = {
   autoStart: false,
-  petVisible: true
+  petVisible: true,
+  wanderEnabled: true,
+  walkSpeed: 60,
+  sleepAfterMinutes: 5
 }
 
 const unit = z.number().min(0).max(1)
@@ -34,7 +37,13 @@ const CharacterSchema = z.object({
 const SettingsSchema = z
   .object({
     autoStart: z.boolean().catch(DEFAULT_SETTINGS.autoStart),
-    petVisible: z.boolean().catch(DEFAULT_SETTINGS.petVisible)
+    petVisible: z.boolean().catch(DEFAULT_SETTINGS.petVisible),
+    wanderEnabled: z.boolean().catch(DEFAULT_SETTINGS.wanderEnabled),
+    walkSpeed: z
+      .number()
+      .catch(DEFAULT_SETTINGS.walkSpeed)
+      .transform((v) => Math.min(WALK_SPEED_MAX, Math.max(WALK_SPEED_MIN, Math.round(v)))),
+    sleepAfterMinutes: z.number().int().min(0).max(24 * 60).catch(DEFAULT_SETTINGS.sleepAfterMinutes)
   })
   .catch({ ...DEFAULT_SETTINGS })
 
@@ -45,6 +54,11 @@ export function createDefaultConfig(): AppConfig {
     characters: [],
     settings: { ...DEFAULT_SETTINGS }
   }
+}
+
+/** Chuẩn hoá cài đặt chung: trường sai về mặc định, số bị giới hạn trong khoảng hợp lệ. */
+export function parseSettings(raw: unknown): AppSettings {
+  return SettingsSchema.parse(raw)
 }
 
 /** Kiểm tra một hồ sơ nhân vật. Trả về null nếu hỏng không cứu được. */

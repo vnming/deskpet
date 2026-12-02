@@ -36,6 +36,11 @@ export class ScreenService {
     return screen.getAllDisplays().some((d) => rectContains(d.workArea, point))
   }
 
+  /** Vị trí con trỏ chuột (DIP). */
+  getCursorPoint(): Point {
+    return screen.getCursorScreenPoint()
+  }
+
   onChange(listener: DisplayChangeListener): () => void {
     this.listeners.add(listener)
     return () => {

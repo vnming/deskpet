@@ -3,6 +3,7 @@
 // Vị trí nhân vật được lưu bằng "điểm chân" (foot) = toạ độ điểm neo trên màn hình,
 // nhờ vậy khi đổi kích thước hoặc lật ảnh, chân nhân vật vẫn đứng yên một chỗ.
 import type { Anchor, CharacterProfile, Point } from '../shared/types'
+import type { World } from './behavior/PetBehavior'
 
 export interface Rect {
   x: number
@@ -71,6 +72,23 @@ export function clampFoot(profile: LayoutProfile, foot: Point, workArea: Rect, s
     // Nếu nhân vật lớn hơn vùng làm việc thì ưu tiên cạnh trái/trên.
     x: maxX < minX ? minX : Math.min(maxX, Math.max(minX, foot.x)),
     y: maxY < minY ? minY : Math.min(maxY, Math.max(minY, foot.y))
+  }
+}
+
+/**
+ * Vùng điểm chân được phép di chuyển trong một workArea:
+ * cả cửa sổ nằm trong workArea, sàn là mép dưới workArea (mặt taskbar khi taskbar ở dưới).
+ */
+export function worldFor(profile: LayoutProfile, workArea: Rect, scale = profile.scale): World {
+  const size = spriteSize(profile, scale)
+  const anchor = effectiveAnchor(profile)
+  const minX = workArea.x + anchor.x * size.width
+  const maxX = workArea.x + workArea.width - (1 - anchor.x) * size.width
+  return {
+    minX,
+    // Nhân vật rộng hơn màn hình: cho đứng yên ở mép trái.
+    maxX: Math.max(minX, maxX),
+    floorY: workArea.y + workArea.height - (1 - anchor.y) * size.height
   }
 }
 

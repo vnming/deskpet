@@ -4,7 +4,7 @@
 import { clampScale } from '../shared/constants'
 import type { AppConfig, AppSettings, CharacterPatch, CharacterProfile, Point } from '../shared/types'
 import { migrate } from './config/migrations'
-import { normalizeConfig, parseCharacter } from './config/schema'
+import { normalizeConfig, parseCharacter, parseSettings } from './config/schema'
 
 export interface StoreBackend {
   read(): unknown
@@ -102,10 +102,13 @@ export class ConfigStore {
   }
 
   updateSettings(patch: Partial<AppSettings>): AppSettings {
-    this.mutate((cfg) => {
-      if (typeof patch.autoStart === 'boolean') cfg.settings.autoStart = patch.autoStart
-      if (typeof patch.petVisible === 'boolean') cfg.settings.petVisible = patch.petVisible
-    })
+    const next = parseSettings({ ...this.config.settings, ...patch })
+    const changed = (Object.keys(next) as (keyof AppSettings)[]).some((k) => next[k] !== this.config.settings[k])
+    if (changed) {
+      this.mutate((cfg) => {
+        cfg.settings = next
+      })
+    }
     return { ...this.config.settings }
   }
 

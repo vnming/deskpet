@@ -59,7 +59,23 @@ const PatchReq = z.object({
     .partial()
     .strict()
 })
-const SettingsReq = z.object({ autoStart: z.boolean(), petVisible: z.boolean() }).partial().strict()
+// Chỉ kiểm tra kiểu ở đây; giới hạn giá trị do ConfigStore/schema đảm nhiệm.
+const SettingsReq = z
+  .object({
+    autoStart: z.boolean(),
+    petVisible: z.boolean(),
+    wanderEnabled: z.boolean(),
+    walkSpeed: z.number().finite(),
+    sleepAfterMinutes: z.number().int().min(0).max(24 * 60)
+  })
+  .partial()
+  .strict()
+const PetInputReq = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('dragStart') }),
+  z.object({ type: z.literal('dragEnd') }),
+  z.object({ type: z.literal('click') }),
+  z.object({ type: z.literal('contextMenu') })
+])
 
 export function registerIpcHandlers(deps: IpcDeps): void {
   const { store, pets, settingsWindow, importer } = deps
@@ -75,6 +91,8 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     ({ ignore }, event) => pets.findByWebContentsId(event.sender.id)?.setIgnoreMouse(ignore),
     z.object({ ignore: z.boolean() })
   )
+
+  on(IPC.petInput, fromPet, (input, event) => pets.handleInput(event.sender.id, input), PetInputReq)
 
   // ----- Settings -----
   handle(IPC.settingsGetConfig, fromSettings, () => store.get())

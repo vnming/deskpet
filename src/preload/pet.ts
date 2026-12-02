@@ -7,7 +7,9 @@ import { invoke, send, subscribe } from './typedIpc'
 const api: PetApi = {
   getView: () => invoke(IPC.petGetView),
   setIgnoreMouse: (ignore) => send(IPC.petSetIgnoreMouse, { ignore }),
-  onViewChanged: (cb) => subscribe(IPC.petViewChanged, cb)
+  sendInput: (input) => send(IPC.petInput, input),
+  onViewChanged: (cb) => subscribe(IPC.petViewChanged, cb),
+  onEffect: (cb) => subscribe(IPC.petEffect, cb)
 }
 
 contextBridge.exposeInMainWorld('petApi', api)

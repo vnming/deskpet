@@ -28,6 +28,12 @@ export interface CharacterProfile {
 export interface AppSettings {
   autoStart: boolean
   petVisible: boolean
+  /** Cho phép nhân vật tự đi lang thang. */
+  wanderEnabled: boolean
+  /** Tốc độ đi, DIP/giây. */
+  walkSpeed: number
+  /** Ngủ sau khi người dùng rảnh bao nhiêu phút. 0 = không bao giờ ngủ. */
+  sleepAfterMinutes: number
 }
 
 export interface AppConfig {
@@ -40,9 +46,14 @@ export interface AppConfig {
 /** Các trường của nhân vật mà Settings được phép sửa. */
 export type CharacterPatch = Partial<Pick<CharacterProfile, 'name' | 'scale' | 'flipped' | 'anchor'>>
 
+/** Trạng thái hành vi mà renderer dùng để chọn hiệu ứng. */
+export type PetVisualState = 'idle' | 'walk' | 'talk' | 'drag' | 'fall' | 'sleep'
+
 /** Dữ liệu cửa sổ pet cần để vẽ. */
 export interface PetViewModel {
   characterId: string
   imageUrl: string
+  /** Lật ngang ảnh khi hiển thị (đã tính cả hướng đi). */
   flipped: boolean
+  state: PetVisualState
 }

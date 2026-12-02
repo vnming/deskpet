@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boundsForFoot, clampFoot, defaultFoot, footFromBounds, spriteSize } from '../src/main/petLayout'
+import { boundsForFoot, clampFoot, defaultFoot, footFromBounds, spriteSize, worldFor } from '../src/main/petLayout'
 
 const base = {
   naturalWidth: 200,
@@ -44,5 +44,20 @@ describe('petLayout', () => {
   it('kéo nhân vật vào trong workArea khi bị lọt ra ngoài', () => {
     expect(clampFoot(base, { x: -50, y: 5000 }, workArea)).toEqual({ x: 100, y: 1040 })
     expect(clampFoot(base, { x: 5000, y: 0 }, workArea)).toEqual({ x: 1820, y: 100 })
+  })
+})
+
+describe('worldFor', () => {
+  it('sàn là mép dưới workArea, biên trái/phải giữ cả cửa sổ trong màn hình', () => {
+    expect(worldFor(base, workArea)).toEqual({ minX: 100, maxX: 1820, floorY: 1040 })
+  })
+
+  it('điểm neo không nằm ở chân thì sàn dịch lên tương ứng', () => {
+    expect(worldFor({ ...base, anchor: { x: 0.5, y: 0.5 } }, workArea).floorY).toBe(990)
+  })
+
+  it('nhân vật rộng hơn màn hình thì minX = maxX', () => {
+    const w = worldFor({ ...base, scale: 20 }, workArea)
+    expect(w.maxX).toBe(w.minX)
   })
 })

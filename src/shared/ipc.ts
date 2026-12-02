@@ -6,8 +6,10 @@ export const IPC = {
   // pet -> main
   petGetView: 'pet:get-view',
   petSetIgnoreMouse: 'pet:set-ignore-mouse',
+  petInput: 'pet:input',
   // main -> pet
   petViewChanged: 'pet:view-changed',
+  petEffect: 'pet:effect',
 
   // settings -> main
   settingsGetConfig: 'settings:get-config',
@@ -37,14 +39,26 @@ export interface InvokeMap {
 /** Kênh một chiều renderer -> main (ipcRenderer.send / ipcMain.on). */
 export interface SendMap {
   [IPC.petSetIgnoreMouse]: { ignore: boolean }
+  [IPC.petInput]: PetInput
   [IPC.settingsPreviewScale]: { id: string; scale: number }
 }
 
 /** Sự kiện main -> renderer (webContents.send / ipcRenderer.on). */
 export interface EventMap {
   [IPC.petViewChanged]: PetViewModel
+  [IPC.petEffect]: PetEffect
   [IPC.settingsConfigChanged]: AppConfig
 }
+
+/** Thao tác chuột trên nhân vật, renderer gửi lên main. */
+export type PetInput =
+  | { type: 'dragStart' }
+  | { type: 'dragEnd' }
+  | { type: 'click' }
+  | { type: 'contextMenu' }
+
+/** Hiệu ứng một lần (không phải trạng thái kéo dài), main gửi xuống renderer. */
+export type PetEffect = { type: 'landed'; speed: number } | { type: 'talk' }
 
 export interface AppInfo {
   version: string

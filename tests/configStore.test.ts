@@ -51,7 +51,7 @@ describe('normalizeConfig', () => {
       version: CONFIG_VERSION,
       activeCharacterId: null,
       characters: [],
-      settings: { autoStart: false, petVisible: true }
+      settings: { autoStart: false, petVisible: true, wanderEnabled: true, walkSpeed: 60, sleepAfterMinutes: 5 }
     })
   })
 
@@ -84,7 +84,13 @@ describe('normalizeConfig', () => {
 
   it('điền giá trị mặc định cho settings thiếu trường', () => {
     const cfg = normalizeConfig({ settings: { autoStart: true } })
-    expect(cfg.settings).toEqual({ autoStart: true, petVisible: true })
+    expect(cfg.settings).toEqual({
+      autoStart: true,
+      petVisible: true,
+      wanderEnabled: true,
+      walkSpeed: 60,
+      sleepAfterMinutes: 5
+    })
   })
 })
 
@@ -148,6 +154,17 @@ describe('ConfigStore', () => {
   it('setActiveCharacter báo lỗi với id không tồn tại', () => {
     const store = new ConfigStore(new MemoryBackend())
     expect(() => store.setActiveCharacter('ghost')).toThrow()
+  })
+
+  it('cập nhật cài đặt: giới hạn tốc độ, bỏ giá trị sai, không ghi khi không đổi', () => {
+    const backend = new MemoryBackend()
+    const store = new ConfigStore(backend)
+    expect(store.updateSettings({ walkSpeed: 9999 }).walkSpeed).toBe(240)
+    expect(store.updateSettings({ walkSpeed: 1 }).walkSpeed).toBe(20)
+    expect(store.updateSettings({ sleepAfterMinutes: -3 }).sleepAfterMinutes).toBe(5)
+    const writes = backend.writes
+    store.updateSettings({ wanderEnabled: true })
+    expect(backend.writes).toBe(writes)
   })
 
   it('lưu vị trí nhân vật', () => {

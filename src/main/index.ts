@@ -1,5 +1,5 @@
 // Điểm vào main process: vòng đời app, single instance, nối các service lại với nhau.
-import { app } from 'electron'
+import { Menu, app } from 'electron'
 import { IPC } from '../shared/ipc'
 import type { AppSettings } from '../shared/types'
 import { registerAssetScheme, installAssetProtocol } from './assetProtocol'
@@ -7,7 +7,9 @@ import { AutoStart } from './AutoStart'
 import { CharacterImporter } from './CharacterImporter'
 import { createElectronStoreBackend } from './config/electronStoreBackend'
 import { ConfigStore } from './ConfigStore'
+import { IdleWatcher } from './IdleWatcher'
 import { registerIpcHandlers } from './ipcHandlers'
+import { petContextMenuTemplate, type AppActions } from './menus'
 import { charactersRoot, resourcePath } from './paths'
 import { PetManager } from './PetManager'
 import { ScreenService } from './ScreenService'
@@ -31,10 +33,10 @@ async function bootstrap(): Promise<void> {
   const store = new ConfigStore(createElectronStoreBackend())
   const importer = new CharacterImporter(charactersRoot())
   const screens = new ScreenService()
-  const pets = new PetManager(screens)
   const autoStart = new AutoStart()
   const trayIcon = resourcePath('tray.png')
   const settingsWindow = new SettingsWindow(trayIcon)
+  let quitting = false
 
   installAssetProtocol(charactersRoot())
   screens.start()
@@ -52,26 +54,42 @@ async function bootstrap(): Promise<void> {
   // Đồng bộ auto-start với trạng thái thật của Windows (bản đã đóng gói).
   if (autoStart.supported) store.updateSettings({ autoStart: autoStart.isEnabledInOs() })
 
+  const pets = new PetManager(screens, {
+    showContextMenu: (pet) => {
+      const menu = Menu.buildFromTemplate(petContextMenuTemplate(store.get(), pet.characterId, actions))
+      pet.hold(true)
+      menu.popup({ window: pet.win, callback: () => pet.hold(false) })
+    },
+    savePosition: (id, foot) => {
+      if (!quitting) store.setCharacterPosition(id, foot)
+    }
+  })
+
+  const idleWatcher = new IdleWatcher(
+    () => store.get().settings.sleepAfterMinutes,
+    (idle) => pets.setUserIdle(idle)
+  )
+
   const applySettings = (patch: Partial<AppSettings>): AppSettings => {
     if (patch.autoStart !== undefined) autoStart.apply(patch.autoStart)
-    return store.updateSettings(patch)
+    const next = store.updateSettings(patch)
+    if (patch.sleepAfterMinutes !== undefined) idleWatcher.check()
+    return next
   }
 
   const removeCharacter = async (id: string): Promise<void> => {
     if (store.removeCharacter(id)) await importer.removeFiles(id)
   }
 
-  const tray = new TrayService(
-    trayIcon,
-    {
-      setPetVisible: (visible) => applySettings({ petVisible: visible }),
-      setActiveCharacter: (id) => store.setActiveCharacter(id),
-      setAutoStart: (enabled) => applySettings({ autoStart: enabled }),
-      openSettings: () => settingsWindow.open(),
-      quit: () => app.quit()
-    },
-    autoStart.supported
-  )
+  const actions: AppActions = {
+    applySettings,
+    setActiveCharacter: (id) => store.setActiveCharacter(id),
+    updateCharacter: (id, patch) => store.updateCharacter(id, patch),
+    openSettings: () => settingsWindow.open(),
+    quit: () => app.quit()
+  }
+
+  const tray = new TrayService(trayIcon, actions, autoStart.supported)
 
   registerIpcHandlers({
     store,
@@ -84,6 +102,7 @@ async function bootstrap(): Promise<void> {
   })
 
   store.onChange((config) => {
+    if (quitting) return
     pets.sync(config)
     tray.refresh(config)
     settingsWindow.send(IPC.settingsConfigChanged, config)
@@ -93,6 +112,12 @@ async function bootstrap(): Promise<void> {
   // App sống dưới khay: đóng hết cửa sổ không thoát app.
   app.on('window-all-closed', () => {})
   app.on('before-quit', () => {
+    if (quitting) return
+    // Lưu vị trí cuối cùng (khi đi lang thang không ghi file liên tục, chỉ ghi lúc tiếp đất và lúc thoát).
+    const positions = pets.currentPositions()
+    quitting = true
+    for (const [id, foot] of positions) store.setCharacterPosition(id, foot)
+    idleWatcher.stop()
     pets.destroyAll()
     tray.destroy()
   })
@@ -100,5 +125,6 @@ async function bootstrap(): Promise<void> {
   const config = store.get()
   tray.create(config)
   pets.sync(config)
+  idleWatcher.start()
   if (store.readOnly) console.warn('[config] File cấu hình thuộc version mới hơn: chạy ở chế độ chỉ đọc.')
 }

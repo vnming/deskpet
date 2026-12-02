@@ -19,6 +19,13 @@ export const IMPORT_MAX_DIMENSION = 4096
 /** Pixel có alpha lớn hơn ngưỡng này được coi là "chạm vào nhân vật". */
 export const HIT_ALPHA_THRESHOLD = 0
 
+/** Giới hạn tốc độ đi (DIP/giây). */
+export const WALK_SPEED_MIN = 20
+export const WALK_SPEED_MAX = 240
+
+/** Lựa chọn "ngủ khi rảnh" (phút). 0 = tắt. */
+export const SLEEP_AFTER_OPTIONS = [0, 1, 3, 5, 10, 15, 30, 60] as const
+
 export function clampScale(scale: number): number {
   if (!Number.isFinite(scale)) return 1
   return Math.min(SCALE_MAX, Math.max(SCALE_MIN, scale))
