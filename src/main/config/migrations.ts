@@ -8,7 +8,19 @@ type Migration = (input: RawConfig) => RawConfig
 /** MIGRATIONS[n] chuyển dữ liệu từ version n lên n+1. */
 const MIGRATIONS: Record<number, Migration> = {
   // v0: chưa có cấu hình hoặc file cũ không có trường version.
-  0: (input) => ({ ...input, version: 1 })
+  0: (input) => ({ ...input, version: 1 }),
+  // v1 -> v2: một nhân vật active -> danh sách nhân vật đang hiện (hỗ trợ nhiều nhân vật cùng lúc).
+  1: (input) => {
+    const { activeCharacterId, ...rest } = input
+    let shown: string[] = []
+    if (typeof activeCharacterId === 'string') shown = [activeCharacterId]
+    else if (Array.isArray(input.characters)) {
+      // v1 mặc định hiện nhân vật đầu tiên khi chưa chọn.
+      const first: unknown = input.characters[0]
+      if (isRecord(first) && typeof first.id === 'string') shown = [first.id]
+    }
+    return { ...rest, shownCharacterIds: shown }
+  }
 }
 
 export interface MigrateResult {

@@ -1,7 +1,7 @@
 // ConfigStore: nguồn sự thật duy nhất cho cấu hình app.
 // Không import Electron: backend lưu trữ được inject vào (electron-store khi chạy thật,
 // bộ nhớ khi test).
-import { clampScale } from '../shared/constants'
+import { MAX_SHOWN_CHARACTERS, clampScale } from '../shared/constants'
 import type {
   AppConfig,
   AppSettings,
@@ -14,11 +14,20 @@ import type {
   SettingsPatch
 } from '../shared/types'
 import { migrate } from './config/migrations'
-import { normalizeConfig, parseCharacter, parsePomodoroState, parseReminder, parseSettings } from './config/schema'
+import {
+  CONFIG_VERSION,
+  normalizeConfig,
+  parseCharacter,
+  parsePomodoroState,
+  parseReminder,
+  parseSettings
+} from './config/schema'
 
 export interface StoreBackend {
   read(): unknown
   write(data: AppConfig): void
+  /** Lưu bản sao dữ liệu cũ trước khi migrate (không bắt buộc). */
+  backup?(raw: unknown, fromVersion: number): void
 }
 
 export type ConfigListener = (config: AppConfig) => void
@@ -30,7 +39,15 @@ export class ConfigStore {
   readonly readOnly: boolean
 
   constructor(private readonly backend: StoreBackend) {
-    const { data, fromFuture } = migrate(backend.read())
+    const raw = backend.read()
+    const { data, fromVersion, fromFuture } = migrate(raw)
+    if (fromVersion > 0 && fromVersion < CONFIG_VERSION) {
+      try {
+        backend.backup?.(raw, fromVersion)
+      } catch (err) {
+        console.warn('[config] Không sao lưu được cấu hình cũ trước khi migrate:', err)
+      }
+    }
     this.config = normalizeConfig(data)
     this.readOnly = fromFuture
     // Không ghi đè file của version mới hơn để tránh mất dữ liệu khi người dùng hạ cấp app.
@@ -47,12 +64,16 @@ export class ConfigStore {
     return character ? structuredClone(character) : undefined
   }
 
-  getActiveCharacter(): CharacterProfile | undefined {
-    const id = this.config.activeCharacterId
-    return id ? this.getCharacter(id) : undefined
+  /** Các nhân vật đang hiện, theo thứ tự (nhân vật đầu là nhân vật chính). */
+  getShownCharacters(): CharacterProfile[] {
+    return this.config.shownCharacterIds
+      .map((id) => this.config.characters.find((c) => c.id === id))
+      .filter((c): c is CharacterProfile => c !== undefined)
+      .map((c) => structuredClone(c))
   }
 
-  addCharacter(profile: CharacterProfile, makeActive = true): CharacterProfile {
+  /** Thêm nhân vật; `show` = hiện luôn (nếu chưa đủ số lượng tối đa). */
+  addCharacter(profile: CharacterProfile, show = true): CharacterProfile {
     const parsed = parseCharacter(profile)
     if (!parsed) throw new Error('Hồ sơ nhân vật không hợp lệ')
     if (this.config.characters.some((c) => c.id === parsed.id)) {
@@ -60,7 +81,7 @@ export class ConfigStore {
     }
     this.mutate((cfg) => {
       cfg.characters.push(parsed)
-      if (makeActive || !cfg.activeCharacterId) cfg.activeCharacterId = parsed.id
+      if (show && cfg.shownCharacterIds.length < MAX_SHOWN_CHARACTERS) cfg.shownCharacterIds.push(parsed.id)
     })
     return structuredClone(parsed)
   }
@@ -99,16 +120,36 @@ export class ConfigStore {
     if (!this.config.characters.some((c) => c.id === id)) return false
     this.mutate((cfg) => {
       cfg.characters = cfg.characters.filter((c) => c.id !== id)
-      if (cfg.activeCharacterId === id) cfg.activeCharacterId = cfg.characters[0]?.id ?? null
+      cfg.shownCharacterIds = cfg.shownCharacterIds.filter((shownId) => shownId !== id)
     })
     return true
   }
 
-  setActiveCharacter(id: string): void {
+  /**
+   * Hiện/ẩn một nhân vật. Trả về false nếu không hiện thêm được vì đã đủ số lượng tối đa.
+   */
+  setCharacterShown(id: string, shown: boolean): boolean {
     if (!this.config.characters.some((c) => c.id === id)) throw new Error(`Không tìm thấy nhân vật ${id}`)
-    if (this.config.activeCharacterId === id) return
+    const isShown = this.config.shownCharacterIds.includes(id)
+    if (shown === isShown) return true
+    if (shown && this.config.shownCharacterIds.length >= MAX_SHOWN_CHARACTERS) return false
     this.mutate((cfg) => {
-      cfg.activeCharacterId = id
+      cfg.shownCharacterIds = shown
+        ? [...cfg.shownCharacterIds, id]
+        : cfg.shownCharacterIds.filter((shownId) => shownId !== id)
+    })
+    return true
+  }
+
+  /** Đưa nhân vật lên đầu danh sách (thành nhân vật chính), hiện nó nếu đang ẩn. */
+  makePrimaryCharacter(id: string): void {
+    if (!this.config.characters.some((c) => c.id === id)) throw new Error(`Không tìm thấy nhân vật ${id}`)
+    if (this.config.shownCharacterIds[0] === id) return
+    this.mutate((cfg) => {
+      cfg.shownCharacterIds = [id, ...cfg.shownCharacterIds.filter((shownId) => shownId !== id)].slice(
+        0,
+        MAX_SHOWN_CHARACTERS
+      )
     })
   }
 
@@ -217,7 +258,11 @@ export class ConfigStore {
 /** Backend trong bộ nhớ, dùng cho test. */
 export class MemoryBackend implements StoreBackend {
   writes = 0
+  backups: { raw: unknown; fromVersion: number }[] = []
   constructor(public data: unknown = undefined) {}
+  backup(raw: unknown, fromVersion: number): void {
+    this.backups.push({ raw: structuredClone(raw), fromVersion })
+  }
   read(): unknown {
     return structuredClone(this.data)
   }

@@ -8,7 +8,9 @@ import { AutoStart } from './AutoStart'
 import { CharacterImporter } from './CharacterImporter'
 import { createElectronStoreBackend } from './config/electronStoreBackend'
 import { ConfigStore } from './ConfigStore'
+import { FullscreenWatcher } from './fullscreen'
 import { IdleWatcher } from './IdleWatcher'
+import { loadWin32 } from './native/win32'
 import { registerIpcHandlers } from './ipcHandlers'
 import { petContextMenuTemplate, type AppActions } from './menus'
 import { charactersRoot, resourcePath } from './paths'
@@ -66,8 +68,8 @@ async function bootstrap(): Promise<void> {
   const pets = new PetManager(screens, {
     showContextMenu: (pet) => {
       const menu = Menu.buildFromTemplate(petContextMenuTemplate(store.get(), pet.characterId, actions))
-      pet.hold(true)
-      menu.popup({ window: pet.win, callback: () => pet.hold(false) })
+      pet.hold('menu', true)
+      menu.popup({ window: pet.win, callback: () => pet.hold('menu', false) })
     },
     savePosition: (id, foot) => {
       if (!quitting) store.setCharacterPosition(id, foot)
@@ -121,6 +123,16 @@ async function bootstrap(): Promise<void> {
     }
   }
 
+  // Tự ẩn nhân vật khi có ứng dụng toàn màn hình (cần Win32 qua koffi; không có thì bỏ qua tính năng này).
+  const win32 = loadWin32()
+  const fullscreenWatcher = win32
+    ? new FullscreenWatcher(
+        win32,
+        (monitor) => screens.displayIdForPhysicalRect(monitor),
+        (displayIds) => pets.setFullscreenDisplays(displayIds)
+      )
+    : null
+
   const idleWatcher = new IdleWatcher(
     () => store.get().settings.sleepAfterMinutes,
     (idle) => pets.setUserIdle(idle)
@@ -139,7 +151,9 @@ async function bootstrap(): Promise<void> {
 
   const actions: AppActions = {
     applySettings,
-    setActiveCharacter: (id) => store.setActiveCharacter(id),
+    setCharacterShown: (id, shown) => {
+      store.setCharacterShown(id, shown)
+    },
     updateCharacter: (id, patch) => store.updateCharacter(id, patch),
     pomodoro: (action) => {
       if (action === 'start') reminders.pomodoroStart()
@@ -184,6 +198,7 @@ async function bootstrap(): Promise<void> {
     quitting = true
     for (const [id, foot] of positions) store.setCharacterPosition(id, foot)
     idleWatcher.stop()
+    fullscreenWatcher?.stop()
     reminders.stop()
     clearInterval(trayRefresh)
     if (dndTimer) clearTimeout(dndTimer)
@@ -196,6 +211,7 @@ async function bootstrap(): Promise<void> {
   pets.sync(config)
   scheduleDndEnd(config.settings)
   idleWatcher.start()
+  fullscreenWatcher?.start()
   reminders.start()
   if (store.readOnly) console.warn('[config] File cấu hình thuộc version mới hơn: chạy ở chế độ chỉ đọc.')
 }

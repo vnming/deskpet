@@ -25,7 +25,23 @@ export function GeneralSettings({ settings, appInfo }: Props): React.JSX.Element
         <span className="switch" aria-hidden="true" />
         <span className="switch-text">
           <span>Hiện nhân vật</span>
-          <span className="muted">Tắt để tạm ẩn nhân vật khỏi màn hình.</span>
+          <span className="muted">Tắt để tạm ẩn tất cả nhân vật khỏi màn hình.</span>
+        </span>
+      </label>
+
+      <label className="switch-row">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={settings.autoHideFullscreen}
+          onChange={(e) => update({ autoHideFullscreen: e.currentTarget.checked })}
+        />
+        <span className="switch" aria-hidden="true" />
+        <span className="switch-text">
+          <span>Tự ẩn khi có ứng dụng toàn màn hình</span>
+          <span className="muted">
+            Khi bạn chơi game, xem video hay trình chiếu toàn màn hình, nhân vật trên màn hình đó tạm ẩn.
+          </span>
         </span>
       </label>
 

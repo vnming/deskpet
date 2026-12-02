@@ -27,6 +27,9 @@ export class PetManager {
   /** Vị trí gần nhất của từng nhân vật trong phiên (kể cả khi đang bị ẩn). */
   private readonly lastFoot = new Map<string, Point>()
   private userIdle = false
+  /** Thứ tự nhân vật đang hiện (nhân vật đầu là nhân vật chính). */
+  private order: string[] = []
+  private fullscreenDisplays = new Set<number>()
   private settings: AppSettings | null = null
   private readonly windowHooks: PetWindowHooks
 
@@ -52,9 +55,13 @@ export class PetManager {
   sync(config: AppConfig): void {
     this.settings = config.settings
     const visible = config.settings.petVisible && !isDoNotDisturb(config.settings, Date.now())
-    const wanted = new Map(
-      config.characters.filter((c) => visible && c.id === config.activeCharacterId).map((c) => [c.id, c])
-    )
+    const shown = visible
+      ? config.shownCharacterIds
+          .map((id) => config.characters.find((c) => c.id === id))
+          .filter((c): c is NonNullable<typeof c> => c !== undefined)
+      : []
+    this.order = shown.map((c) => c.id)
+    const wanted = new Map(shown.map((c) => [c.id, c]))
 
     for (const [id, pet] of this.pets) {
       if (!wanted.has(id)) {
@@ -72,8 +79,10 @@ export class PetManager {
         existing.applySettings(config.settings)
         continue
       }
-      const pet = new PetWindow(profile, this.screens, config.settings, this.windowHooks, this.lastFoot.get(id))
+      const slot = this.order.indexOf(id)
+      const pet = new PetWindow(profile, this.screens, config.settings, this.windowHooks, this.lastFoot.get(id), slot)
       if (this.userIdle) pet.setUserIdle(true)
+      if (config.settings.autoHideFullscreen && this.fullscreenDisplays.has(pet.displayId)) pet.setSuppressed(true)
       pet.win.on('closed', () => {
         if (this.pets.get(id) === pet) this.pets.delete(id)
       })
@@ -81,10 +90,37 @@ export class PetManager {
       created = true
     }
     if (created) this.greetIfMorning()
+    if (!config.settings.autoHideFullscreen) this.applyFullscreen(new Set())
+  }
+
+  /**
+   * Các màn hình đang có ứng dụng toàn màn hình. Nhân vật trên các màn hình đó bị ẩn tạm
+   * (nếu bật tự ẩn), nhân vật ở màn hình khác vẫn hiện bình thường.
+   */
+  setFullscreenDisplays(displayIds: ReadonlySet<number>): void {
+    this.fullscreenDisplays = new Set(displayIds)
+    if (this.settings?.autoHideFullscreen === false) return
+    this.applyFullscreen(this.fullscreenDisplays)
+  }
+
+  private applyFullscreen(displayIds: ReadonlySet<number>): void {
+    for (const pet of this.pets.values()) {
+      // Đang ẩn thì giữ theo màn hình lúc ẩn (nhân vật không di chuyển khi bị ẩn).
+      pet.setSuppressed(displayIds.has(pet.displayId))
+    }
+  }
+
+  /** Nhân vật chính đang nhìn thấy được: nhân vật đầu tiên trong danh sách, bỏ qua nhân vật đang bị ẩn tạm. */
+  private primaryPet(): PetWindow | undefined {
+    for (const id of this.order) {
+      const pet = this.pets.get(id)
+      if (pet && !pet.suppressed) return pet
+    }
+    return undefined
   }
 
   hasVisiblePet(): boolean {
-    return this.pets.size > 0
+    return this.primaryPet() !== undefined
   }
 
   findByWebContentsId(webContentsId: number): PetWindow | undefined {
@@ -110,15 +146,13 @@ export class PetManager {
     this.pets.get(characterId)?.setPreviewScale(scale)
   }
 
-  /** Nhân vật đầu tiên đang hiện nói một câu. Trả về false nếu không có ai để nói. */
+  /** Nhân vật chính nói một câu. Trả về false nếu không có ai để nói. */
   say(text: string, options?: SayOptions): boolean {
-    const pet = this.pets.values().next().value
-    return pet ? pet.say(text, options) : false
+    return this.primaryPet()?.say(text, options) ?? false
   }
 
   speakGroup(group: Parameters<PetWindow['speakGroup']>[0]): boolean {
-    const pet = this.pets.values().next().value
-    return pet ? pet.speakGroup(group) : false
+    return this.primaryPet()?.speakGroup(group) ?? false
   }
 
   setUserIdle(idle: boolean): void {

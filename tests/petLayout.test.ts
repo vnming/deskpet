@@ -49,7 +49,7 @@ describe('petLayout', () => {
 
 describe('worldFor', () => {
   it('sàn là mép dưới workArea, biên trái/phải giữ cả cửa sổ trong màn hình', () => {
-    expect(worldFor(base, workArea)).toEqual({ minX: 100, maxX: 1820, floorY: 1040 })
+    expect(worldFor(base, workArea)).toEqual({ minX: 100, maxX: 1820, floorY: 1040, minY: 100 })
   })
 
   it('điểm neo không nằm ở chân thì sàn dịch lên tương ứng', () => {

@@ -109,6 +109,8 @@ export interface AppSettings {
   doNotDisturbUntil: number | null
   /** Ngày đã chào buổi sáng gần nhất (YYYY-MM-DD). */
   lastMorningGreeting: string | null
+  /** Tự ẩn nhân vật trên màn hình đang có ứng dụng toàn màn hình (game, video). */
+  autoHideFullscreen: boolean
 }
 
 /** Bản vá cài đặt: các object lồng nhau (bubble, pomodoro) được gộp từng trường. */
@@ -119,7 +121,8 @@ export type SettingsPatch = Partial<Omit<AppSettings, 'bubble' | 'pomodoro'>> & 
 
 export interface AppConfig {
   version: number
-  activeCharacterId: string | null
+  /** Các nhân vật đang hiện trên màn hình, theo thứ tự. Nhân vật đầu tiên là nhân vật "chính" (nhắc việc, chào buổi sáng). */
+  shownCharacterIds: string[]
   characters: CharacterProfile[]
   settings: AppSettings
   reminders: Reminder[]

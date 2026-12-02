@@ -101,7 +101,8 @@ const SettingsReq = z
       })
       .partial()
       .strict(),
-    doNotDisturbUntil: z.number().nullable()
+    doNotDisturbUntil: z.number().nullable(),
+    autoHideFullscreen: z.boolean()
   })
   .partial()
   .strict()
@@ -179,8 +180,13 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     await deps.removeCharacter(IdReq.parse(req).id)
   })
 
-  handle(IPC.settingsSetActive, fromSettings, (req) => {
-    store.setActiveCharacter(IdReq.parse(req).id)
+  handle(IPC.settingsSetShown, fromSettings, (req) => {
+    const { id, shown } = z.object({ id: z.string().min(1).max(100), shown: z.boolean() }).parse(req)
+    return store.setCharacterShown(id, shown)
+  })
+
+  handle(IPC.settingsMakePrimary, fromSettings, (req) => {
+    store.makePrimaryCharacter(IdReq.parse(req).id)
   })
 
   handle(IPC.settingsUpdateCharacter, fromSettings, (req) => {

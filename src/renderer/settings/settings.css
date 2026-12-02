@@ -980,3 +980,9 @@ textarea {
   border-color: var(--accent);
   box-shadow: inset 3px 0 0 var(--accent);
 }
+
+/* ===================== Phase 4 ===================== */
+.badge.subtle {
+  background: var(--surface-2);
+  color: var(--text-muted);
+}

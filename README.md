@@ -2,11 +2,12 @@
 
 Desktop pet cho Windows 10/11: nhân vật từ ảnh của bạn đứng trên màn hình, luôn nổi trên cùng, chuột xuyên qua vùng trong suốt.
 
-Trạng thái: **Phase 0–3**
+Trạng thái: **Phase 0–4**
 
 - Phase 0–1: cửa sổ trong suốt, click xuyên theo alpha, import ảnh, chỉnh kích thước, lật ảnh, lưu cấu hình, khay hệ thống, khởi động cùng Windows.
 - Phase 2: máy trạng thái hành vi, đi lang thang trên taskbar, kéo thả, rơi xuống taskbar, menu chuột phải, ngủ khi người dùng rời máy.
 - Phase 3: bong bóng thoại (gõ chữ, tự né mép màn hình), soạn lời thoại theo nhóm, nhắc việc (một lần/hằng ngày/hằng tuần, hoãn), pomodoro, thông báo Windows, Không làm phiền.
+- Phase 4: nhiều nhân vật cùng lúc (tối đa 5), nhiều màn hình và DPI khác nhau, tự ẩn nhân vật trên màn hình đang có ứng dụng toàn màn hình.
 
 ## Chạy
 
@@ -45,6 +46,8 @@ src/
     notify.ts            thông báo Windows
     IdleWatcher.ts       phát hiện người dùng rời máy (powerMonitor)
     menus.ts             menu chuột phải và menu khay
+    fullscreen.ts        phát hiện ứng dụng toàn màn hình (quy tắc thuần + bộ theo dõi)
+    native/win32.ts      gọi Win32 API qua koffi (tách riêng, lỗi thì chỉ tắt tính năng native)
     petLayout.ts         tính bounds theo "điểm chân" (hàm thuần, có test)
     ConfigStore.ts       cấu hình + schema/migrate trong config/ (có test)
     CharacterImporter.ts import ảnh vào userData/characters/<id>/
@@ -65,6 +68,9 @@ resources/     ảnh mặc định, icon khay
 - **Vị trí nhân vật** lưu bằng "điểm chân" (điểm neo, mặc định giữa cạnh dưới ảnh) theo DIP. Đổi cỡ hoặc lật ảnh thì chân đứng yên. Mọi toạ độ được làm tròn trước khi gọi `setBounds`.
 - **Hành vi chạy ở main**: FSM thuần nhận thời gian và "thế giới" (sàn, biên trái/phải) làm tham số. Vòng lặp tự điều nhịp: 60 khung/giây khi rơi/kéo, 30 khung/giây khi đi, khi đứng yên chỉ hẹn giờ tới lần quyết định kế tiếp, khi ngủ không có timer. Renderer chỉ hiển thị hiệu ứng CSS theo trạng thái (dùng `steps()` để ít khung hình).
 - **Bong bóng thoại**: renderer đo bong bóng rồi báo main; main nới cửa sổ đối xứng quanh tâm ảnh (`placeBubble`) và dịch bong bóng vào trong khi nhân vật sát mép. Ảnh luôn được CSS canh giữa và bám đáy, nên không bị giật khi cửa sổ đổi cỡ. Hiệu ứng gõ chữ tách theo grapheme (`Intl.Segmenter`) để dấu tiếng Việt dạng tổ hợp không bị rơi lẻ.
+- **Nhiều nhân vật**: cấu hình lưu `shownCharacterIds` (thứ tự hiện). Nhân vật đầu tiên là nhân vật chính: nhận nhắc việc và chào buổi sáng; nếu nó đang bị ẩn tạm thì nhân vật kế tiếp nhận thay. Cấu hình v1 (một nhân vật `activeCharacterId`) được migrate lên v2 tự động; trước khi migrate, file cũ được sao lưu thành `config.backup-v1.json`.
+- **Nhiều màn hình / DPI**: mọi toạ độ là DIP của Electron. Khi thả nhân vật, màn hình đích là màn hình chứa con trỏ (không phải điểm chân), nên thả sát ranh giới không bị trượt sang màn hình bên cạnh. Khi cửa sổ sang màn hình khác, bounds được đặt lại lần hai để kích thước đúng theo DPI mới.
+- **Ứng dụng toàn màn hình**: mỗi 1,5 giây kiểm tra cửa sổ đang ở trên cùng (`GetForegroundWindow`) có phủ kín màn hình của nó không (bỏ qua desktop, taskbar, cửa sổ phóng to và cửa sổ của chính app). Nhân vật trên màn hình đó được làm trong suốt và cho chuột xuyên hẳn; không dùng `hide()` vì sau khi `show()` lại, Windows nuốt cú nhấn chuột đầu tiên của cửa sổ không nhận focus.
 - **Lưu vị trí**: ghi file khi nhân vật tiếp đất sau khi rơi và khi thoát app, không ghi liên tục lúc đi lang thang.
 - **Click xuyên**: cửa sổ mặc định `setIgnoreMouseEvents(true, { forward: true })`. Renderer dựng mặt nạ alpha một lần khi ảnh tải xong (tối đa 512 px mỗi cạnh) rồi chỉ báo main khi trạng thái "chuột trên pixel đặc" thay đổi.
 - **Cấu hình** nằm ở `%APPDATA%/deskpet/config.json`. Dữ liệu hỏng không làm app crash: trường sai về mặc định, nhân vật hỏng bị loại. File từ version mới hơn được mở chỉ đọc, không bị ghi đè.

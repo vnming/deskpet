@@ -3,7 +3,8 @@ import type { CharacterProfile } from '../../../shared/types'
 
 interface Props {
   characters: CharacterProfile[]
-  activeId: string | null
+  /** Nhân vật đang hiện, theo thứ tự (đầu tiên = nhân vật chính). */
+  shownIds: string[]
   selectedId: string | null
   importing: boolean
   onSelect(id: string): void
@@ -11,7 +12,7 @@ interface Props {
 }
 
 export function CharacterList(props: Props): React.JSX.Element {
-  const { characters, activeId, selectedId, importing, onSelect, onImport } = props
+  const { characters, shownIds, selectedId, importing, onSelect, onImport } = props
   return (
     <nav className="character-list" aria-label="Danh sách nhân vật">
       <div className="list-header">
@@ -39,7 +40,11 @@ export function CharacterList(props: Props): React.JSX.Element {
               <span className="character-meta">
                 <span className="character-name">{c.name}</span>
                 <span className="character-sub">
-                  {Math.round(c.scale * 100)}%{c.id === activeId && <span className="badge">Đang dùng</span>}
+                  {Math.round(c.scale * 100)}%{shownIds[0] === c.id ? (
+                    <span className="badge">Chính</span>
+                  ) : shownIds.includes(c.id) ? (
+                    <span className="badge subtle">Đang hiện</span>
+                  ) : null}
                 </span>
               </span>
             </button>

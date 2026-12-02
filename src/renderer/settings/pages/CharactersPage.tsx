@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { MAX_SHOWN_CHARACTERS } from '../../../shared/constants'
 import type { AppConfig } from '../../../shared/types'
 import { CharacterDetail } from '../components/CharacterDetail'
 import { CharacterList } from '../components/CharacterList'
@@ -12,7 +13,7 @@ export function CharactersPage({ config }: { config: AppConfig }): React.JSX.Ele
   // Giữ lựa chọn hợp lệ: mặc định chọn nhân vật đang dùng.
   useEffect(() => {
     if (!selectedId || !config.characters.some((c) => c.id === selectedId)) {
-      setSelectedId(config.activeCharacterId ?? config.characters[0]?.id ?? null)
+      setSelectedId(config.shownCharacterIds[0] ?? config.characters[0]?.id ?? null)
     }
   }, [config, selectedId])
 
@@ -43,7 +44,7 @@ export function CharactersPage({ config }: { config: AppConfig }): React.JSX.Ele
         <section className="card list-card">
           <CharacterList
             characters={config.characters}
-            activeId={config.activeCharacterId}
+            shownIds={config.shownCharacterIds}
             selectedId={selectedId}
             onSelect={setSelectedId}
             onImport={() => void handleImport()}
@@ -54,7 +55,9 @@ export function CharactersPage({ config }: { config: AppConfig }): React.JSX.Ele
           <CharacterDetail
             key={selected.id}
             character={selected}
-            isActive={selected.id === config.activeCharacterId}
+            isShown={config.shownCharacterIds.includes(selected.id)}
+            isPrimary={config.shownCharacterIds[0] === selected.id}
+            canShowMore={config.shownCharacterIds.length < MAX_SHOWN_CHARACTERS}
             petVisible={config.settings.petVisible}
             onError={setError}
           />

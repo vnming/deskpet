@@ -75,3 +75,6 @@ export const DIALOGUE_GROUP_LABELS = {
   drag: 'Khi bị kéo',
   morning: 'Chào buổi sáng'
 } as const
+
+/** Số nhân vật tối đa hiện cùng lúc. */
+export const MAX_SHOWN_CHARACTERS = 5

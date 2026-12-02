@@ -22,6 +22,8 @@ export interface World {
   maxX: number
   /** Toạ độ y của điểm chân khi đứng trên sàn (mép dưới workArea = mặt taskbar). */
   floorY: number
+  /** Điểm chân không được cao hơn mức này (đỉnh ảnh chạm mép trên workArea). */
+  minY: number
 }
 
 export interface BehaviorConfig {
@@ -271,6 +273,11 @@ export class PetBehavior {
     const x = Math.min(world.maxX, Math.max(world.minX, this._foot.x))
     if (x !== this._foot.x) {
       this._foot.x = x
+      this.effects.push({ type: 'moved' })
+    }
+    if (this._foot.y < world.minY) {
+      // Ở trên mép trên vùng làm việc (vd. màn hình vừa bị rút): đưa vào trong rồi rơi xuống.
+      this._foot.y = world.minY
       this.effects.push({ type: 'moved' })
     }
     if (this._state === 'fall') return

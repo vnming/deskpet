@@ -45,6 +45,21 @@ describe('migrate', () => {
     expect(result.fromFuture).toBe(true)
   })
 
+  it('v1 -> v2: activeCharacterId thành danh sách nhân vật đang hiện', () => {
+    const v1 = { version: 1, activeCharacterId: 'b', characters: [makeCharacter({ id: 'a' }), makeCharacter({ id: 'b' })] }
+    const { data } = migrate(v1)
+    expect(data.version).toBe(2)
+    expect(data.shownCharacterIds).toEqual(['b'])
+    expect('activeCharacterId' in data).toBe(false)
+    expect(normalizeConfig(data).shownCharacterIds).toEqual(['b'])
+  })
+
+  it('v1 -> v2: chưa chọn nhân vật thì hiện nhân vật đầu tiên (như hành vi v1)', () => {
+    const { data } = migrate({ version: 1, activeCharacterId: null, characters: [makeCharacter({ id: 'a' })] })
+    expect(data.shownCharacterIds).toEqual(['a'])
+    expect(migrate({ version: 1 }).data.shownCharacterIds).toEqual([])
+  })
+
   it('bỏ qua version không hợp lệ (coi như 0)', () => {
     expect(migrate({ version: 'abc' }).fromVersion).toBe(0)
     expect(migrate({ version: -1 }).fromVersion).toBe(0)
@@ -78,9 +93,10 @@ describe('normalizeConfig', () => {
     expect(character?.position).toBeNull()
   })
 
-  it('chọn nhân vật đầu tiên nếu activeCharacterId không tồn tại', () => {
-    const cfg = normalizeConfig({ activeCharacterId: 'ghost', characters: [makeCharacter({ id: 'x' })] })
-    expect(cfg.activeCharacterId).toBe('x')
+  it('danh sách nhân vật đang hiện: bỏ id lạ, trùng, quá số lượng', () => {
+    const characters = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => makeCharacter({ id }))
+    const cfg = normalizeConfig({ shownCharacterIds: ['ghost', 'a', 'a', 'b', 'c', 'd', 'e', 'f'], characters })
+    expect(cfg.shownCharacterIds).toEqual(['a', 'b', 'c', 'd', 'e'])
   })
 
   it('điền giá trị mặc định cho settings thiếu trường', () => {
@@ -97,6 +113,16 @@ describe('ConfigStore', () => {
     expect((backend.data as { version: number }).version).toBe(CONFIG_VERSION)
   })
 
+  it('sao lưu dữ liệu cũ trước khi migrate (không sao lưu cấu hình mới tinh)', () => {
+    const v1 = { version: 1, activeCharacterId: null, characters: [] }
+    const backend = new MemoryBackend(v1)
+    new ConfigStore(backend)
+    expect(backend.backups).toEqual([{ raw: v1, fromVersion: 1 }])
+    const fresh = new MemoryBackend()
+    new ConfigStore(fresh)
+    expect(fresh.backups).toEqual([])
+  })
+
   it('không ghi đè cấu hình của version mới hơn', () => {
     const backend = new MemoryBackend({ version: CONFIG_VERSION + 1, futureField: 42 })
     const store = new ConfigStore(backend)
@@ -106,12 +132,12 @@ describe('ConfigStore', () => {
     expect(backend.data).toEqual({ version: CONFIG_VERSION + 1, futureField: 42 })
   })
 
-  it('thêm nhân vật, đặt làm active và lưu lại', () => {
+  it('thêm nhân vật (hiện hoặc không) và lưu lại', () => {
     const backend = new MemoryBackend()
     const store = new ConfigStore(backend)
     store.addCharacter(makeCharacter({ id: 'a' }))
     store.addCharacter(makeCharacter({ id: 'b' }), false)
-    expect(store.get().activeCharacterId).toBe('a')
+    expect(store.get().shownCharacterIds).toEqual(['a'])
     expect(store.get().characters).toHaveLength(2)
 
     const reloaded = new ConfigStore(new MemoryBackend(backend.data))
@@ -134,21 +160,33 @@ describe('ConfigStore', () => {
     expect(store.updateCharacter('a', { name: 'x'.repeat(100) }).name).toHaveLength(60)
   })
 
-  it('xoá nhân vật active thì chuyển active sang nhân vật còn lại', () => {
+  it('xoá nhân vật thì bỏ khỏi danh sách đang hiện', () => {
     const store = new ConfigStore(new MemoryBackend())
     store.addCharacter(makeCharacter({ id: 'a' }))
     store.addCharacter(makeCharacter({ id: 'b' }))
-    expect(store.get().activeCharacterId).toBe('b')
-    expect(store.removeCharacter('b')).toBe(true)
-    expect(store.get().activeCharacterId).toBe('a')
+    expect(store.get().shownCharacterIds).toEqual(['a', 'b'])
     expect(store.removeCharacter('a')).toBe(true)
-    expect(store.get().activeCharacterId).toBeNull()
+    expect(store.get().shownCharacterIds).toEqual(['b'])
     expect(store.removeCharacter('nope')).toBe(false)
   })
 
-  it('setActiveCharacter báo lỗi với id không tồn tại', () => {
+  it('hiện/ẩn nhân vật, tối đa 5 cùng lúc', () => {
     const store = new ConfigStore(new MemoryBackend())
-    expect(() => store.setActiveCharacter('ghost')).toThrow()
+    for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) store.addCharacter(makeCharacter({ id }))
+    expect(store.get().shownCharacterIds).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(store.setCharacterShown('f', true)).toBe(false)
+    expect(store.setCharacterShown('c', false)).toBe(true)
+    expect(store.setCharacterShown('f', true)).toBe(true)
+    expect(store.getShownCharacters().map((c) => c.id)).toEqual(['a', 'b', 'd', 'e', 'f'])
+    expect(() => store.setCharacterShown('ghost', true)).toThrow()
+  })
+
+  it('đặt nhân vật chính: đưa lên đầu, hiện nếu đang ẩn', () => {
+    const store = new ConfigStore(new MemoryBackend())
+    store.addCharacter(makeCharacter({ id: 'a' }))
+    store.addCharacter(makeCharacter({ id: 'b' }), false)
+    store.makePrimaryCharacter('b')
+    expect(store.get().shownCharacterIds).toEqual(['b', 'a'])
   })
 
   it('cập nhật cài đặt: giới hạn tốc độ, bỏ giá trị sai, không ghi khi không đổi', () => {

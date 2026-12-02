@@ -26,10 +26,10 @@ export class TrayService {
     const { settings } = config
     const template: MenuItemConstructorOptions[] = [
       {
-        label: settings.petVisible ? 'Ẩn nhân vật' : 'Hiện nhân vật',
+        label: settings.petVisible ? 'Ẩn tất cả nhân vật' : 'Hiện nhân vật',
         click: () => this.actions.applySettings({ petVisible: !settings.petVisible })
       },
-      { label: 'Nhân vật', submenu: characterSwitchItems(config, this.actions) },
+      { label: 'Nhân vật hiện trên màn hình', submenu: characterSwitchItems(config, this.actions) },
       wanderItem(settings, this.actions),
       pomodoroItem(this.actions),
       doNotDisturbItem(settings, this.actions),

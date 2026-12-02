@@ -1,11 +1,11 @@
 // Menu dùng chung cho khay hệ thống và menu chuột phải trên nhân vật.
 import type { MenuItemConstructorOptions } from 'electron'
-import { DND_FOREVER, DND_OPTIONS_MINUTES } from '../shared/constants'
+import { DND_FOREVER, DND_OPTIONS_MINUTES, MAX_SHOWN_CHARACTERS } from '../shared/constants'
 import type { AppConfig, AppSettings, CharacterPatch, SettingsPatch } from '../shared/types'
 
 export interface AppActions {
   applySettings(patch: SettingsPatch): void
-  setActiveCharacter(id: string): void
+  setCharacterShown(id: string, shown: boolean): void
   updateCharacter(id: string, patch: CharacterPatch): void
   pomodoro(action: 'start' | 'stop' | 'skip'): void
   /** Trạng thái pomodoro để hiện trong menu, null = không chạy. */
@@ -17,14 +17,20 @@ export interface AppActions {
 /** Các mức cỡ nhanh trong menu chuột phải. */
 const QUICK_SCALES = [0.5, 0.75, 1, 1.5, 2] as const
 
+/** Danh sách nhân vật có dấu tích = đang hiện; bấm để hiện/ẩn từng nhân vật. */
 export function characterSwitchItems(config: AppConfig, actions: AppActions): MenuItemConstructorOptions[] {
   if (config.characters.length === 0) return [{ label: '(chưa có)', enabled: false }]
-  return config.characters.map((c) => ({
-    label: c.name,
-    type: 'radio',
-    checked: c.id === config.activeCharacterId,
-    click: () => actions.setActiveCharacter(c.id)
-  }))
+  const full = config.shownCharacterIds.length >= MAX_SHOWN_CHARACTERS
+  return config.characters.map((c) => {
+    const shown = config.shownCharacterIds.includes(c.id)
+    return {
+      label: c.name,
+      type: 'checkbox',
+      checked: shown,
+      enabled: shown || !full,
+      click: () => actions.setCharacterShown(c.id, !shown)
+    }
+  })
 }
 
 export function wanderItem(settings: AppSettings, actions: AppActions): MenuItemConstructorOptions {
@@ -88,13 +94,14 @@ export function petContextMenuTemplate(
   return [
     { label: character?.name ?? 'Nhân vật', enabled: false },
     { type: 'separator' },
-    { label: 'Đổi nhân vật', submenu: characterSwitchItems(config, actions) },
+    { label: 'Nhân vật hiện trên màn hình', submenu: characterSwitchItems(config, actions) },
     { label: 'Cỡ nhanh', submenu: scaleItems, enabled: character !== undefined },
     wanderItem(config.settings, actions),
     pomodoroItem(actions),
     { type: 'separator' },
     doNotDisturbItem(config.settings, actions),
-    { label: 'Ẩn nhân vật', click: () => actions.applySettings({ petVisible: false }) },
+    { label: 'Ẩn nhân vật này', click: () => actions.setCharacterShown(characterId, false) },
+    { label: 'Ẩn tất cả', click: () => actions.applySettings({ petVisible: false }) },
     { label: 'Cài đặt…', click: () => actions.openSettings() },
     { type: 'separator' },
     { label: 'Thoát DeskPet', click: () => actions.quit() }

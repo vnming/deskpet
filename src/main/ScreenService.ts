@@ -36,6 +36,17 @@ export class ScreenService {
     return screen.getAllDisplays().some((d) => rectContains(d.workArea, point))
   }
 
+  /** Id màn hình gần điểm nhất (DIP). */
+  displayIdAt(point: Point): number {
+    return screen.getDisplayNearestPoint(roundPoint(point)).id
+  }
+
+  /** Id màn hình chứa tâm của một hình chữ nhật toạ độ vật lý (pixel thật, như Win32 trả về). */
+  displayIdForPhysicalRect(rect: Rect): number {
+    const center = screen.screenToDipPoint({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 })
+    return screen.getDisplayNearestPoint(roundPoint(center)).id
+  }
+
   /** Vị trí con trỏ chuột (DIP). */
   getCursorPoint(): Point {
     return screen.getCursorScreenPoint()

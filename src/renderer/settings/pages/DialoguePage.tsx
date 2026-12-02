@@ -32,12 +32,12 @@ function toLines(text: string): string[] {
 }
 
 export function DialoguePage({ config }: { config: AppConfig }): React.JSX.Element {
-  const [characterId, setCharacterId] = useState(config.activeCharacterId)
+  const [characterId, setCharacterId] = useState<string | null>(config.shownCharacterIds[0] ?? null)
   const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
     if (!characterId || !config.characters.some((c) => c.id === characterId)) {
-      setCharacterId(config.activeCharacterId ?? config.characters[0]?.id ?? null)
+      setCharacterId(config.shownCharacterIds[0] ?? config.characters[0]?.id ?? null)
     }
   }, [config, characterId])
 

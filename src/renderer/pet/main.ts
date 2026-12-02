@@ -137,6 +137,11 @@ function applyEffect(effect: PetEffect): void {
     if (effect.speed > 250) playOnce('squash')
   } else if (effect.type === 'talk') {
     playOnce('hop')
+  } else if (effect.type === 'resetMouse') {
+    ignoringMouse = true
+    press = null
+    dragging = false
+    document.body.style.cursor = ''
   }
 }
 

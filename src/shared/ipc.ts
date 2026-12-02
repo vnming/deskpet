@@ -33,7 +33,8 @@ export const IPC = {
   settingsGetAppInfo: 'settings:get-app-info',
   settingsImportCharacter: 'settings:import-character',
   settingsRemoveCharacter: 'settings:remove-character',
-  settingsSetActive: 'settings:set-active',
+  settingsSetShown: 'settings:set-shown',
+  settingsMakePrimary: 'settings:make-primary',
   settingsUpdateCharacter: 'settings:update-character',
   settingsPreviewScale: 'settings:preview-scale',
   settingsUpdateSettings: 'settings:update-settings',
@@ -53,7 +54,9 @@ export interface InvokeMap {
   [IPC.settingsGetAppInfo]: { req: void; res: AppInfo }
   [IPC.settingsImportCharacter]: { req: void; res: ImportResult }
   [IPC.settingsRemoveCharacter]: { req: { id: string }; res: void }
-  [IPC.settingsSetActive]: { req: { id: string }; res: void }
+  /** Trả về false nếu đã đủ số nhân vật hiện tối đa. */
+  [IPC.settingsSetShown]: { req: { id: string; shown: boolean }; res: boolean }
+  [IPC.settingsMakePrimary]: { req: { id: string }; res: void }
   [IPC.settingsUpdateCharacter]: { req: { id: string; patch: CharacterPatch }; res: CharacterProfile }
   [IPC.settingsUpdateSettings]: { req: SettingsPatch; res: AppSettings }
   /** Trả về false nếu không có nhân vật nào đang hiện để nói. */
@@ -91,7 +94,11 @@ export type PetInput =
   | { type: 'contextMenu' }
 
 /** Hiệu ứng một lần (không phải trạng thái kéo dài), main gửi xuống renderer. */
-export type PetEffect = { type: 'landed'; speed: number } | { type: 'talk' }
+export type PetEffect =
+  | { type: 'landed'; speed: number }
+  | { type: 'talk' }
+  /** Main vừa đặt lại chế độ chuột xuyên (ẩn tạm/hiện lại): renderer phải đồng bộ trạng thái. */
+  | { type: 'resetMouse' }
 
 /** Xem thử lời thoại từ Settings: một câu cụ thể, hoặc câu ngẫu nhiên trong một nhóm. */
 export type PreviewSpeech = { text: string } | { group: DialogueGroup }

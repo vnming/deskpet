@@ -34,7 +34,8 @@ export interface SettingsApi {
   getAppInfo(): Promise<AppInfo>
   importCharacter(): Promise<ImportResult>
   removeCharacter(id: string): Promise<void>
-  setActive(id: string): Promise<void>
+  setShown(id: string, shown: boolean): Promise<boolean>
+  makePrimary(id: string): Promise<void>
   updateCharacter(id: string, patch: CharacterPatch): Promise<CharacterProfile>
   previewScale(id: string, scale: number): void
   updateSettings(patch: SettingsPatch): Promise<AppSettings>

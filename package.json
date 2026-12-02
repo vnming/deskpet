@@ -20,6 +20,7 @@
   "dependencies": {
     "electron-store": "^12.0.0",
     "image-size": "^2.3.0",
+    "koffi": "^3.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"

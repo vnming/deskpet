@@ -88,7 +88,8 @@ export function worldFor(profile: LayoutProfile, workArea: Rect, scale = profile
     minX,
     // Nhân vật rộng hơn màn hình: cho đứng yên ở mép trái.
     maxX: Math.max(minX, maxX),
-    floorY: workArea.y + workArea.height - (1 - anchor.y) * size.height
+    floorY: workArea.y + workArea.height - (1 - anchor.y) * size.height,
+    minY: workArea.y + anchor.y * size.height
   }
 }
 

@@ -30,6 +30,9 @@ const STICKY_MAX_MS = 10 * 60_000
 
 let nextSpeechId = 1
 
+/** Lý do giữ nhân vật đứng yên. */
+export type HoldReason = 'menu' | 'reminder' | 'suppressed'
+
 export interface PetWindowHooks {
   /** Người dùng click phải vào nhân vật. */
   onContextMenu(pet: PetWindow): void
@@ -75,13 +78,19 @@ export class PetWindow {
   private readonly queue: { text: string; options: SayOptions }[] = []
   private readonly lastLines = new Map<DialogueGroup, string>()
   private chatTimer: NodeJS.Timeout | null = null
+  private readonly holdReasons = new Set<HoldReason>()
+  private isSuppressed = false
+  /** Màn hình của lần setBounds trước: đổi màn hình (có thể khác DPI) thì đặt bounds hai lần. */
+  private lastDisplayId: number | null = null
 
   constructor(
     profile: CharacterProfile,
     private readonly screens: ScreenService,
     settings: AppSettings,
     private readonly hooks: PetWindowHooks,
-    rememberedFoot?: Point
+    rememberedFoot?: Point,
+    /** Thứ tự nhân vật, dùng để xếp vị trí mặc định không chồng lên nhau. */
+    private readonly slot = 0
   ) {
     this.profile = profile
     this.settings = settings
@@ -209,10 +218,42 @@ export class PetWindow {
     this.kick()
   }
 
-  /** Giữ nhân vật đứng yên (true) hoặc cho đi tiếp (false). */
-  hold(held: boolean): void {
-    this.apply(this.behavior.send({ type: 'hold', held }, performance.now()))
+  /**
+   * Giữ nhân vật đứng yên vì một lý do (menu đang mở, đang nhắc việc, đang bị ẩn...).
+   * Nhân vật chỉ đi tiếp khi không còn lý do nào.
+   */
+  hold(reason: HoldReason, held: boolean): void {
+    if (held) this.holdReasons.add(reason)
+    else this.holdReasons.delete(reason)
+    this.apply(this.behavior.send({ type: 'hold', held: this.holdReasons.size > 0 }, performance.now()))
     this.kick()
+  }
+
+  /** Màn hình đang chứa nhân vật. */
+  get displayId(): number {
+    return this.screens.displayIdAt(this.behavior.foot)
+  }
+
+  get suppressed(): boolean {
+    return this.isSuppressed
+  }
+
+  /** Tạm ẩn (vd. có ứng dụng toàn màn hình) mà không huỷ cửa sổ, giữ nguyên vị trí và trạng thái. */
+  setSuppressed(suppressed: boolean): void {
+    if (suppressed === this.isSuppressed || this.win.isDestroyed()) return
+    this.isSuppressed = suppressed
+    // Không dùng hide()/show(): với cửa sổ không nhận focus, sau khi show() lại Windows "nuốt" mất cú nhấn
+    // chuột đầu tiên và chế độ chuyển tiếp chuột bị hỏng. Thay vào đó làm trong suốt + cho chuột xuyên hẳn.
+    if (suppressed) {
+      if (this.speech && !this.speech.request.sticky) this.finishSpeech(this.speech.request.id, 'dismiss', true)
+      this.win.setOpacity(0)
+      this.win.setIgnoreMouseEvents(true)
+    } else {
+      this.win.setOpacity(1)
+      this.win.setIgnoreMouseEvents(true, { forward: true })
+    }
+    this.sendEffect({ type: 'resetMouse' })
+    this.hold('suppressed', suppressed)
   }
 
   setUserIdle(idle: boolean): void {
@@ -232,10 +273,21 @@ export class PetWindow {
         this.speakGroup('drag')
         break
       }
-      case 'dragEnd':
+      case 'dragEnd': {
+        // Thả xuống màn hình đang chứa CON TRỎ (không phải điểm chân): khi kéo sát ranh giới hai màn hình,
+        // điểm chân có thể đã lấn sang màn hình bên cạnh dù người dùng thả ở màn hình này.
+        const area = this.screens.getWorkAreaNear(this.screens.getCursorPoint())
+        const w = worldFor(this.layoutProfile(), area, this.scale())
+        const foot = this.behavior.foot
+        const inside = {
+          x: Math.min(w.maxX, Math.max(w.minX, foot.x)),
+          y: Math.min(w.floorY, Math.max(w.minY, foot.y))
+        }
+        this.apply(this.behavior.send({ type: 'dragMove', foot: inside }, now))
         this.dragOffset = null
         this.apply(this.behavior.send({ type: 'dragEnd' }, now))
         break
+      }
       case 'click':
         if (!this.speakGroup('click')) this.apply(this.behavior.send({ type: 'talk' }, now))
         break
@@ -272,7 +324,7 @@ export class PetWindow {
    * nhắc việc đến khi đang có nhắc việc khác thì xếp hàng.
    */
   say(text: string, options: SayOptions = {}): boolean {
-    if (this.destroyed) return false
+    if (this.destroyed || this.isSuppressed) return false
     const kind = options.kind ?? 'chat'
     if (this.speech?.request.kind === 'reminder') {
       if (kind !== 'reminder') return false
@@ -295,7 +347,7 @@ export class PetWindow {
 
     // Đứng lại để nói (trừ khi đang bị kéo/đang rơi).
     const now = performance.now()
-    if (request.sticky) this.apply(this.behavior.send({ type: 'hold', held: true }, now))
+    if (request.sticky) this.hold('reminder', true)
     const talkMs = request.sticky ? STICKY_MAX_MS : speechDurationMs(text, this.settings.bubble)
     this.apply(this.behavior.send({ type: 'talk', durationMs: talkMs }, now))
     this.send(IPC.petSay, request)
@@ -328,7 +380,7 @@ export class PetWindow {
     this.speech = null
     if (notifyRenderer) this.send(IPC.petLayout, { ...this.getLayout(), bubble: null })
     const now = performance.now()
-    if (speech.request.sticky) this.apply(this.behavior.send({ type: 'hold', held: false }, now))
+    if (speech.request.sticky) this.hold('reminder', false)
     this.apply(this.behavior.send({ type: 'quiet' }, now))
     this.refreshWindow()
     speech.onClosed?.(reason)
@@ -463,7 +515,7 @@ export class PetWindow {
     for (const candidate of [remembered, profile.position]) {
       if (candidate && this.screens.isPointVisible(candidate)) return candidate
     }
-    return defaultFoot(profile, this.screens.getPrimaryWorkArea())
+    return defaultFoot(profile, this.screens.getPrimaryWorkArea(), 24 + this.slot * 160)
   }
 
   private refreshWindow(): void {
@@ -486,6 +538,13 @@ export class PetWindow {
     this.lastBounds = bounds
     // Luôn đặt cả kích thước (không dùng setPosition) để tránh cửa sổ "phình" dần ở DPI lẻ.
     this.win.setBounds(bounds)
+    // Sang màn hình khác (có thể khác DPI): Windows đổi DPI của cửa sổ SAU lần đặt đầu tiên và tự co giãn
+    // kích thước theo tỉ lệ cũ. Đặt lại lần nữa để kích thước DIP đúng trên màn hình mới.
+    const displayId = this.screens.displayIdAt({ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 })
+    if (displayId !== this.lastDisplayId) {
+      if (this.lastDisplayId !== null) this.win.setBounds(bounds)
+      this.lastDisplayId = displayId
+    }
   }
 
   private sendLayoutIfChanged(): void {

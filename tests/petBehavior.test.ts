@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PetBehavior, type BehaviorEffect, type World } from '../src/main/behavior/PetBehavior'
 
-const world: World = { minX: 100, maxX: 1800, floorY: 1000 }
+const world: World = { minX: 100, maxX: 1800, floorY: 1000, minY: 0 }
 
 /** Số ngẫu nhiên giả lập: trả lần lượt các giá trị cho trước, hết thì lặp lại giá trị cuối. */
 function sequence(...values: number[]): () => number {
@@ -203,9 +203,9 @@ describe('PetBehavior talk', () => {
   it('nói theo thời lượng được truyền vào', () => {
     const b = new PetBehavior({ foot: { x: 900, y: 1000 } }, { talkDurationMs: 1000 }, 0, () => 0.99)
     b.send({ type: 'talk', durationMs: 5000 }, 0)
-    b.tick(4000, { minX: 100, maxX: 1800, floorY: 1000 })
+    b.tick(4000, { minX: 100, maxX: 1800, floorY: 1000, minY: 0 })
     expect(b.state).toBe('talk')
-    b.tick(5000, { minX: 100, maxX: 1800, floorY: 1000 })
+    b.tick(5000, { minX: 100, maxX: 1800, floorY: 1000, minY: 0 })
     expect(b.state).toBe('idle')
   })
 
@@ -231,5 +231,16 @@ describe('PetBehavior quiet', () => {
     b.send({ type: 'dragStart' }, 0)
     expect(b.send({ type: 'quiet' }, 10)).toEqual([])
     expect(b.state).toBe('drag')
+  })
+})
+
+describe('PetBehavior minY', () => {
+  it('ở phía trên vùng làm việc thì được đưa vào trong rồi rơi xuống sàn', () => {
+    const w = { minX: 100, maxX: 1800, floorY: 1000, minY: 200 }
+    const b = new PetBehavior({ foot: { x: 900, y: -500 } }, {}, 0, () => 0.99)
+    b.tick(16, w)
+    expect(b.foot.y).toBeGreaterThanOrEqual(200)
+    for (let t = 32; t < 3000; t += 16) b.tick(t, w)
+    expect(b.foot.y).toBe(1000)
   })
 })

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { characterAssetUrl } from '../../../shared/constants'
+import { MAX_SHOWN_CHARACTERS, characterAssetUrl } from '../../../shared/constants'
 import type { CharacterPatch, CharacterProfile } from '../../../shared/types'
 import { SizeSlider } from './SizeSlider'
 
@@ -8,12 +8,24 @@ const PREVIEW_BOX = 220
 
 interface Props {
   character: CharacterProfile
-  isActive: boolean
+  /** Đang hiện trên màn hình. */
+  isShown: boolean
+  /** Là nhân vật chính (đầu danh sách: nhận nhắc việc, chào buổi sáng). */
+  isPrimary: boolean
+  /** Còn hiện thêm được nhân vật không (chưa đủ số lượng tối đa). */
+  canShowMore: boolean
   petVisible: boolean
   onError(message: string): void
 }
 
-export function CharacterDetail({ character, isActive, petVisible, onError }: Props): React.JSX.Element {
+export function CharacterDetail({
+  character,
+  isShown,
+  isPrimary,
+  canShowMore,
+  petVisible,
+  onError
+}: Props): React.JSX.Element {
   const [name, setName] = useState(character.name)
 
   async function update(patch: CharacterPatch): Promise<void> {
@@ -21,6 +33,15 @@ export function CharacterDetail({ character, isActive, petVisible, onError }: Pr
       await window.settingsApi.updateCharacter(character.id, patch)
     } catch {
       onError('Không lưu được thay đổi.')
+    }
+  }
+
+  async function setShown(shown: boolean): Promise<void> {
+    try {
+      const ok = await window.settingsApi.setShown(character.id, shown)
+      if (!ok) onError(`Chỉ hiện được tối đa ${MAX_SHOWN_CHARACTERS} nhân vật cùng lúc.`)
+    } catch {
+      onError('Không đổi được trạng thái hiện.')
     }
   }
 
@@ -97,21 +118,45 @@ export function CharacterDetail({ character, isActive, petVisible, onError }: Pr
           <span className="muted">Bật nếu nhân vật đi giật lùi (ảnh gốc nhìn sang trái).</span>
         </div>
 
-        {isActive && !petVisible && (
-          <p className="hint">Nhân vật đang bị ẩn. Bật “Hiện nhân vật” bên dưới để xem trực tiếp trên màn hình.</p>
+        <label className="switch-row">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={isShown}
+            disabled={!isShown && !canShowMore}
+            onChange={(e) => void setShown(e.currentTarget.checked)}
+          />
+          <span className="switch" aria-hidden="true" />
+          <span className="switch-text">
+            <span>Hiện trên màn hình</span>
+            <span className="muted">
+              {!isShown && !canShowMore
+                ? `Đã hiện đủ ${MAX_SHOWN_CHARACTERS} nhân vật. Ẩn bớt một nhân vật khác trước.`
+                : 'Có thể hiện nhiều nhân vật cùng lúc.'}
+            </span>
+          </span>
+        </label>
+
+        {isShown && !petVisible && (
+          <p className="hint">Đang ẩn tất cả nhân vật. Bật “Hiện nhân vật” trong Cài đặt chung để xem trực tiếp.</p>
         )}
-        {!isActive && <p className="hint">Thay đổi chỉ hiện trực tiếp trên màn hình khi nhân vật đang được dùng.</p>}
+        {!isShown && <p className="hint">Thay đổi chỉ hiện trực tiếp trên màn hình khi nhân vật đang hiện.</p>}
 
         <div className="actions">
-          {isActive ? (
-            <span className="badge large">Đang dùng</span>
+          {isPrimary ? (
+            <span className="badge large" title="Nhân vật chính nhận nhắc việc và chào buổi sáng">
+              Nhân vật chính
+            </span>
           ) : (
             <button
               type="button"
-              className="button primary"
-              onClick={() => void window.settingsApi.setActive(character.id).catch(() => onError('Không đổi được nhân vật.'))}
+              className="button"
+              title="Nhân vật chính nhận nhắc việc và chào buổi sáng"
+              onClick={() =>
+                void window.settingsApi.makePrimary(character.id).catch(() => onError('Không đổi được nhân vật chính.'))
+              }
             >
-              Dùng nhân vật này
+              Đặt làm nhân vật chính
             </button>
           )}
           <button type="button" className="button danger" onClick={() => void remove()}>

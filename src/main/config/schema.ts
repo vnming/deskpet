@@ -12,6 +12,7 @@ import {
   TYPING_SPEED_MAX,
   WALK_SPEED_MAX,
   WALK_SPEED_MIN,
+  MAX_SHOWN_CHARACTERS,
   clampScale
 } from '../../shared/constants'
 import type {
@@ -25,7 +26,7 @@ import type {
   Reminder
 } from '../../shared/types'
 
-export const CONFIG_VERSION = 1
+export const CONFIG_VERSION = 2
 
 export const DEFAULT_ANCHOR = { x: 0.5, y: 1 } as const
 
@@ -70,7 +71,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   soundVolume: 0.7,
   pomodoro: { ...DEFAULT_POMODORO },
   doNotDisturbUntil: null,
-  lastMorningGreeting: null
+  lastMorningGreeting: null,
+  autoHideFullscreen: true
 }
 
 const unit = z.number().min(0).max(1)
@@ -162,7 +164,8 @@ const SettingsSchema = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .nullable()
-      .catch(null)
+      .catch(null),
+    autoHideFullscreen: z.boolean().catch(DEFAULT_SETTINGS.autoHideFullscreen)
   })
   .catch(structuredClone(DEFAULT_SETTINGS))
 
@@ -194,7 +197,7 @@ const PomodoroStateSchema = z.object({
 export function createDefaultConfig(): AppConfig {
   return {
     version: CONFIG_VERSION,
-    activeCharacterId: null,
+    shownCharacterIds: [],
     characters: [],
     settings: structuredClone(DEFAULT_SETTINGS),
     reminders: [],
@@ -238,14 +241,14 @@ export function normalizeConfig(raw: unknown): AppConfig {
   const characters = uniqueById(arrayOf(obj.characters).map(parseCharacter))
   const reminders = uniqueById(arrayOf(obj.reminders).map(parseReminder))
 
-  const requestedActive = typeof obj.activeCharacterId === 'string' ? obj.activeCharacterId : null
-  const activeCharacterId = characters.some((c) => c.id === requestedActive)
-    ? requestedActive
-    : (characters[0]?.id ?? null)
+  const knownIds = new Set(characters.map((c) => c.id))
+  const shownCharacterIds = [
+    ...new Set(arrayOf(obj.shownCharacterIds).filter((id): id is string => typeof id === 'string' && knownIds.has(id)))
+  ].slice(0, MAX_SHOWN_CHARACTERS)
 
   return {
     version: CONFIG_VERSION,
-    activeCharacterId,
+    shownCharacterIds,
     characters,
     settings: parseSettings(obj.settings),
     reminders,
