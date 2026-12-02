@@ -1,0 +1,81 @@
+// Tính toán vị trí/kích thước cửa sổ nhân vật. Hàm thuần, không phụ thuộc Electron.
+// Quy ước: mọi toạ độ là DIP (device-independent pixel) giống module `screen` của Electron.
+// Vị trí nhân vật được lưu bằng "điểm chân" (foot) = toạ độ điểm neo trên màn hình,
+// nhờ vậy khi đổi kích thước hoặc lật ảnh, chân nhân vật vẫn đứng yên một chỗ.
+import type { Anchor, CharacterProfile, Point } from '../shared/types'
+
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface Size {
+  width: number
+  height: number
+}
+
+type LayoutProfile = Pick<CharacterProfile, 'naturalWidth' | 'naturalHeight' | 'scale' | 'flipped' | 'anchor'>
+
+/** Kích thước ảnh sau khi scale (giữ tỉ lệ), làm tròn, tối thiểu 1px. */
+export function spriteSize(profile: LayoutProfile, scale = profile.scale): Size {
+  return {
+    width: Math.max(1, Math.round(profile.naturalWidth * scale)),
+    height: Math.max(1, Math.round(profile.naturalHeight * scale))
+  }
+}
+
+/** Điểm neo thực tế sau khi lật ảnh. */
+export function effectiveAnchor(profile: LayoutProfile): Anchor {
+  return { x: profile.flipped ? 1 - profile.anchor.x : profile.anchor.x, y: profile.anchor.y }
+}
+
+/** Bounds cửa sổ sao cho điểm neo nằm đúng tại `foot`. Toạ độ đã làm tròn. */
+export function boundsForFoot(profile: LayoutProfile, foot: Point, scale = profile.scale): Rect {
+  const size = spriteSize(profile, scale)
+  const anchor = effectiveAnchor(profile)
+  return {
+    x: Math.round(foot.x - anchor.x * size.width),
+    y: Math.round(foot.y - anchor.y * size.height),
+    width: size.width,
+    height: size.height
+  }
+}
+
+/** Ngược lại với boundsForFoot. */
+export function footFromBounds(profile: LayoutProfile, bounds: Rect): Point {
+  const anchor = effectiveAnchor(profile)
+  return { x: bounds.x + anchor.x * bounds.width, y: bounds.y + anchor.y * bounds.height }
+}
+
+/** Vị trí mặc định: góc dưới phải vùng làm việc, đứng trên taskbar. */
+export function defaultFoot(profile: LayoutProfile, workArea: Rect, margin = 24): Point {
+  const size = spriteSize(profile)
+  const anchor = effectiveAnchor(profile)
+  return {
+    x: workArea.x + workArea.width - margin - (1 - anchor.x) * size.width,
+    y: workArea.y + workArea.height - (1 - anchor.y) * size.height
+  }
+}
+
+/** Dời điểm chân sao cho toàn bộ cửa sổ nằm trong vùng làm việc. */
+export function clampFoot(profile: LayoutProfile, foot: Point, workArea: Rect, scale = profile.scale): Point {
+  const size = spriteSize(profile, scale)
+  const anchor = effectiveAnchor(profile)
+  const minX = workArea.x + anchor.x * size.width
+  const maxX = workArea.x + workArea.width - (1 - anchor.x) * size.width
+  const minY = workArea.y + anchor.y * size.height
+  const maxY = workArea.y + workArea.height - (1 - anchor.y) * size.height
+  return {
+    // Nếu nhân vật lớn hơn vùng làm việc thì ưu tiên cạnh trái/trên.
+    x: maxX < minX ? minX : Math.min(maxX, Math.max(minX, foot.x)),
+    y: maxY < minY ? minY : Math.min(maxY, Math.max(minY, foot.y))
+  }
+}
+
+export function rectContains(rect: Rect, point: Point): boolean {
+  return (
+    point.x >= rect.x && point.x <= rect.x + rect.width && point.y >= rect.y && point.y <= rect.y + rect.height
+  )
+}

@@ -1,0 +1,19 @@
+// Preload cho cửa sổ Cài đặt.
+import { contextBridge } from 'electron'
+import type { SettingsApi } from '../shared/api'
+import { IPC } from '../shared/ipc'
+import { invoke, send, subscribe } from './typedIpc'
+
+const api: SettingsApi = {
+  getConfig: () => invoke(IPC.settingsGetConfig),
+  getAppInfo: () => invoke(IPC.settingsGetAppInfo),
+  importCharacter: () => invoke(IPC.settingsImportCharacter),
+  removeCharacter: (id) => invoke(IPC.settingsRemoveCharacter, { id }),
+  setActive: (id) => invoke(IPC.settingsSetActive, { id }),
+  updateCharacter: (id, patch) => invoke(IPC.settingsUpdateCharacter, { id, patch }),
+  previewScale: (id, scale) => send(IPC.settingsPreviewScale, { id, scale }),
+  updateSettings: (patch) => invoke(IPC.settingsUpdateSettings, patch),
+  onConfigChanged: (cb) => subscribe(IPC.settingsConfigChanged, cb)
+}
+
+contextBridge.exposeInMainWorld('settingsApi', api)
