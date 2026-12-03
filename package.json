@@ -1,7 +1,7 @@
 {
   "name": "deskpet",
   "version": "0.1.0",
-  "description": "Desktop pet cho Windows",
+  "description": "Thú cưng trên desktop cho Windows",
   "private": true,
   "main": "./out/main/index.js",
   "author": "Minh",
@@ -16,25 +16,28 @@
     "test": "node scripts/vitest.mjs run",
     "test:watch": "node scripts/vitest.mjs",
     "gen:assets": "node scripts/gen-default-pet.mjs",
-    "shots": "electron scripts/shoot-settings.cjs"
+    "shots": "electron scripts/shoot-settings.cjs",
+    "dist": "npm run build && electron-builder --win nsis --x64",
+    "dist:dir": "npm run build && electron-builder --win dir --x64"
   },
   "dependencies": {
-    "@fontsource/nunito": "^5.3.0",
-    "electron-store": "^12.0.0",
     "image-size": "^2.3.0",
     "koffi": "^3.4.0",
-    "lucide-react": "^1.86.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@fontsource/nunito": "^5.3.0",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
+    "electron-store": "^12.0.0",
     "electron-vite": "^6.0.0",
+    "lucide-react": "^1.86.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"

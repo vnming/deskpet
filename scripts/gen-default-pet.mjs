@@ -146,6 +146,32 @@ function writePng(file, size) {
 writePng('resources/default-pet.png', 192)
 writePng('resources/tray.png', 32)
 
+/** Icon ứng dụng (.ico) cho bộ cài và lối tắt: mỗi cỡ vẽ lại từ hình vector (không phóng ảnh nhỏ), lưu dạng PNG trong ICO. */
+function writeIco(file, sizes) {
+  const images = sizes.map((size) => encodePng(size, size, render(size)))
+  const header = Buffer.alloc(6 + 16 * sizes.length)
+  header.writeUInt16LE(0, 0)
+  header.writeUInt16LE(1, 2) // 1 = icon
+  header.writeUInt16LE(sizes.length, 4)
+  let offset = header.length
+  sizes.forEach((size, i) => {
+    const e = 6 + i * 16
+    header[e] = size >= 256 ? 0 : size // 0 nghĩa là 256
+    header[e + 1] = size >= 256 ? 0 : size
+    header.writeUInt16LE(1, e + 4) // planes
+    header.writeUInt16LE(32, e + 6) // bit/pixel
+    header.writeUInt32LE(images[i].length, e + 8)
+    header.writeUInt32LE(offset, e + 12)
+    offset += images[i].length
+  })
+  const path = resolve(root, file)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, Buffer.concat([header, ...images]))
+  console.log(`Đã ghi ${file} (${sizes.join(', ')})`)
+}
+
+writeIco('build/icon.ico', [16, 24, 32, 48, 64, 128, 256])
+
 // ---------- Âm thanh nhắc việc (WAV PCM 16-bit mono) ----------
 // Hai nốt chuông (E6 rồi B5) với hoạ âm và tắt dần theo hàm mũ.
 function writeChime(file) {

@@ -1,0 +1,62 @@
+# Đóng gói DeskPet thành bộ cài NSIS cho Windows (x64). Chạy: npm run dist  →  dist/DeskPet-Setup-<version>.exe
+appId: com.deskpet.app # trùng app.setAppUserModelId trong src/main/index.ts (thông báo Windows, lối tắt)
+productName: DeskPet
+copyright: Copyright © 2026 Minh
+
+directories:
+  output: dist
+  buildResources: build
+
+# Chỉ mang theo bản build (out/) và package.json; node_modules lúc chạy chỉ còn dependencies (image-size, koffi, zod).
+files:
+  - out/**/*
+  - package.json
+
+# Ảnh nhân vật mặc định và icon khay: main đọc từ process.resourcesPath khi đã đóng gói (src/main/paths.ts).
+extraResources:
+  - from: resources
+    to: .
+    filter:
+      - default-pet.png
+      - tray.png
+
+# koffi là module native (.node): phải nằm ngoài asar để Windows nạp được.
+asarUnpack:
+  - node_modules/koffi/**
+  - node_modules/@koromix/**
+
+# koffi đã có bản dựng sẵn cho win32-x64, không cần biên dịch lại theo Electron.
+npmRebuild: false
+
+win:
+  target:
+    - target: nsis
+      arch: x64
+  icon: build/icon.ico
+  # Chưa có chứng chỉ ký số: Windows SmartScreen sẽ cảnh báo "Unknown publisher" khi chạy bộ cài.
+  signAndEditExecutable: true
+
+nsis:
+  oneClick: false
+  perMachine: false # cài cho người dùng hiện tại, không cần quyền admin
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: DeskPet
+  runAfterFinish: true
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+  # Giữ cấu hình, nhân vật đã import và lịch nhắc khi gỡ (cài lại không mất dữ liệu).
+  deleteAppDataOnUninstall: false
+  # 1066 = tiếng Việt.
+  language: '1066'
+  installerLanguages:
+    - vi_VN
+  include: build/installer.nsh
+  artifactName: DeskPet-Setup-${version}.${ext}
+  uninstallDisplayName: DeskPet
+
+# Không có tự cập nhật (app không dùng mạng): không sinh app-update.yml.
+publish: null

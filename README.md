@@ -2,13 +2,25 @@
 
 Desktop pet cho Windows 10/11: nhân vật từ ảnh của bạn đứng trên màn hình, luôn nổi trên cùng, chuột xuyên qua vùng trong suốt.
 
-Trạng thái: **Phase 0–5**
+Trạng thái: **Phase 0–6** (hoàn tất)
 
 - Phase 0–1: cửa sổ trong suốt, click xuyên theo alpha, import ảnh, chỉnh kích thước, lật ảnh, lưu cấu hình, khay hệ thống, khởi động cùng Windows.
 - Phase 2: máy trạng thái hành vi, đi lang thang trên taskbar, kéo thả, rơi xuống taskbar, menu chuột phải, ngủ khi người dùng rời máy.
 - Phase 3: bong bóng thoại (gõ chữ, tự né mép màn hình), soạn lời thoại theo nhóm, nhắc việc (một lần/hằng ngày/hằng tuần, hoãn), pomodoro, thông báo Windows, Không làm phiền.
 - Phase 4: nhiều nhân vật cùng lúc (tối đa 5), nhiều màn hình và DPI khác nhau, tự ẩn nhân vật trên màn hình đang có ứng dụng toàn màn hình.
 - Phase 5: đứng/đi trên mép trên cửa sổ khác (có công tắc, mặc định bật), ảnh GIF động và sprite sheet.
+- Sau Phase 5: giao diện Cài đặt theme chibi (sáng/tối, 5 màu chủ đạo), tự nhảy lên cửa sổ gần đó, đi sang màn hình kề bên, bỏ nền ảnh/GIF ngay trong app, nhắc việc hằng giờ và mỗi N phút.
+- Phase 6: bộ cài NSIS (electron-builder), icon ứng dụng.
+
+## Cài đặt (người dùng)
+
+1. Chạy `DeskPet-Setup-<phiên bản>.exe`.
+2. Bộ cài chưa được ký số nên Windows SmartScreen có thể báo "Windows đã bảo vệ PC của bạn": bấm **Thông tin thêm** → **Vẫn chạy**.
+3. Chọn thư mục cài (mặc định `%LOCALAPPDATA%\Programs\DeskPet`), không cần quyền quản trị. Bộ cài tạo lối tắt ở Desktop và Start Menu, rồi mở DeskPet.
+
+Dữ liệu (cấu hình, ảnh nhân vật đã import, lịch nhắc) nằm ở `%APPDATA%\deskpet` và **được giữ lại khi gỡ cài đặt**, nên cài lại không mất gì. Muốn xoá sạch thì xoá thư mục đó sau khi gỡ. Gỡ cài đặt cũng xoá mục "Khởi động cùng Windows" nếu đang bật.
+
+DeskPet không dùng mạng: không telemetry, không tự cập nhật, font và icon đều đóng gói sẵn.
 
 ## Chạy
 
@@ -20,8 +32,24 @@ npm run dev          # chạy app ở chế độ dev (HMR cho renderer)
 npm test             # unit test (Vitest)
 npm run typecheck    # kiểm tra kiểu cho main/preload và renderer
 npm run build        # build ra thư mục out/
-npm run gen:assets   # sinh lại ảnh mặc định, icon khay và tiếng chuông nhắc việc
+npm run gen:assets   # sinh lại ảnh mặc định, icon khay, icon ứng dụng (build/icon.ico) và tiếng chuông
+npm run shots        # chụp ảnh từng trang Cài đặt ở hai chế độ sáng/tối (cần npm run build trước)
 ```
+
+## Đóng gói bộ cài
+
+```bash
+npm run dist         # build + bộ cài NSIS: dist/DeskPet-Setup-<phiên bản>.exe
+npm run dist:dir     # chỉ tạo bản chạy được không cần cài: dist/win-unpacked/DeskPet.exe
+```
+
+Cấu hình ở `electron-builder.yml` (bộ cài tiếng Việt, cài cho người dùng hiện tại, cho đổi thư mục cài). Lưu ý khi đóng gói:
+
+- `koffi` là module native: được để ngoài asar (`asarUnpack`) và dùng bản dựng sẵn cho win32-x64 (`npmRebuild: false`).
+- `dependencies` chỉ còn thứ main cần lúc chạy (`image-size`, `koffi`, `zod`); React, font, icon và electron-store đã được bundle nên nằm ở `devDependencies`.
+- `appId` = `com.deskpet.app` phải trùng `app.setAppUserModelId` để thông báo Windows hiện đúng tên/icon.
+- `build/installer.nsh` xoá mục khởi động cùng Windows khi gỡ cài đặt.
+- Lần build đầu, electron-builder tải Electron và NSIS về bộ nhớ đệm (cần mạng lúc build, app thì không).
 
 Lần đầu chạy, app tạo nhân vật mặc định "Mèo Cam". Click vào icon ở khay hệ thống để mở Cài đặt; chuột phải để có menu nhanh (ẩn/hiện, đổi nhân vật, tạm dừng đi lại, khởi động cùng Windows, thoát).
 
