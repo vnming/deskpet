@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { REMINDER_INTERVAL_MAX, REMINDER_INTERVAL_MIN, THEME_ACCENTS, THEME_MODES } from '../shared/constants'
 import { IPC, type AppInfo, type ImageEditResult, type InvokeChannel, type InvokeMap, type SendChannel, type SendMap } from '../shared/ipc'
-import type { AppSettings, CharacterProfile, LedgeStatus, SettingsPatch } from '../shared/types'
+import type { AppSettings, CharacterProfile, LedgeStatus, SettingsPatch, UninstallChoices } from '../shared/types'
 import { ImportError, type CharacterImporter } from './CharacterImporter'
 import type { ConfigStore } from './ConfigStore'
 import type { PetManager } from './PetManager'
@@ -23,7 +23,7 @@ export interface IpcDeps {
   reminders: ReminderService
   applySettings(patch: SettingsPatch): AppSettings
   removeCharacter(id: string): Promise<void>
-  uninstall(): { ok: true } | { ok: false; error: string }
+  uninstall(choices: UninstallChoices): Promise<{ ok: true } | { ok: false; error: string }>
 }
 
 type Guard = (senderId: number) => boolean
@@ -145,6 +145,9 @@ const PreviewSpeechReq = z.union([
   z.object({ text: z.string().min(1).max(300) }).strict(),
   z.object({ group: z.enum(['idle', 'click', 'drag', 'morning']) }).strict()
 ])
+const UninstallReq = z
+  .object({ characters: z.boolean(), reminders: z.boolean(), settings: z.boolean(), cache: z.boolean() })
+  .strict()
 const PomodoroReq = z.object({ action: z.enum(['start', 'stop', 'skip']) })
 const PetInputReq = z.discriminatedUnion('type', [
   z.object({ type: z.literal('dragStart') }),
@@ -191,7 +194,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   // ----- Settings -----
   handle(IPC.settingsGetConfig, fromSettings, () => store.get())
   handle(IPC.settingsGetAppInfo, fromSettings, () => deps.appInfo)
-  handle(IPC.settingsUninstall, fromSettings, () => deps.uninstall())
+  handle(IPC.settingsUninstall, fromSettings, (req) => deps.uninstall(UninstallReq.parse(req)))
   handle(IPC.settingsGetLedgeStatus, fromSettings, () => deps.getLedgeStatus())
 
   handle(IPC.settingsImportCharacter, fromSettings, async () => {

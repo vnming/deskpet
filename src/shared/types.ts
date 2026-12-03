@@ -170,6 +170,17 @@ export type CharacterPatch = Partial<Pick<CharacterProfile, 'name' | 'scale' | '
   dialogue?: Partial<Dialogue>
 }
 
+/** Gỡ cài đặt: những dữ liệu người dùng muốn xoá (mặc định không xoá gì). */
+export interface UninstallChoices {
+  /** Ảnh nhân vật đã import (và lời thoại, cỡ, điểm neo của chúng). */
+  characters: boolean
+  reminders: boolean
+  /** Cài đặt chung, giao diện, pomodoro: đưa về mặc định. */
+  settings: boolean
+  /** Bộ nhớ đệm của trình duyệt bên trong app (cache, localStorage). */
+  cache: boolean
+}
+
 /** Trạng thái hành vi mà renderer dùng để chọn hiệu ứng. */
 /** Tình trạng tính năng đứng trên cửa sổ khác, để Settings giải thích vì sao đứng được hay không. */
 export interface LedgeStatus {

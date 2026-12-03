@@ -12,7 +12,8 @@ import type {
   Reminder,
   ReminderInput,
   SettingsPatch,
-  SpeechRequest
+  SpeechRequest,
+  UninstallChoices
 } from './types'
 
 export type Unsubscribe = () => void
@@ -41,7 +42,7 @@ export interface SettingsApi {
   saveProcessedImage(id: string, png: Uint8Array): Promise<ImageEditResult>
   restoreOriginalImage(id: string): Promise<ImageEditResult>
   /** Mở trình gỡ cài đặt của Windows rồi thoát DeskPet. */
-  uninstall(): Promise<{ ok: true } | { ok: false; error: string }>
+  uninstall(choices: UninstallChoices): Promise<{ ok: true } | { ok: false; error: string }>
   removeCharacter(id: string): Promise<void>
   setShown(id: string, shown: boolean): Promise<boolean>
   makePrimary(id: string): Promise<void>

@@ -13,7 +13,8 @@ import type {
   Reminder,
   ReminderInput,
   SettingsPatch,
-  SpeechRequest
+  SpeechRequest,
+  UninstallChoices
 } from './types'
 
 export const IPC = {
@@ -66,7 +67,7 @@ export interface InvokeMap {
   [IPC.settingsSaveProcessedImage]: { req: { id: string; png: Uint8Array }; res: ImageEditResult }
   [IPC.settingsRestoreOriginalImage]: { req: { id: string }; res: ImageEditResult }
   /** Mở trình gỡ cài đặt rồi thoát app. */
-  [IPC.settingsUninstall]: { req: void; res: { ok: true } | { ok: false; error: string } }
+  [IPC.settingsUninstall]: { req: UninstallChoices; res: { ok: true } | { ok: false; error: string } }
   [IPC.settingsRemoveCharacter]: { req: { id: string }; res: void }
   /** Trả về false nếu đã đủ số nhân vật hiện tối đa. */
   [IPC.settingsSetShown]: { req: { id: string; shown: boolean }; res: boolean }

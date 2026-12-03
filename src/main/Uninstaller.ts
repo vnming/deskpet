@@ -16,11 +16,14 @@ export class Uninstaller {
     return this.path !== null
   }
 
-  /** Chạy trình gỡ (tách khỏi app) rồi thoát để nó gỡ được file đang dùng. */
-  run(quit: () => void): { ok: true } | { ok: false; error: string } {
+  /**
+   * Chạy trình gỡ (tách khỏi app) rồi thoát để nó gỡ được file đang dùng.
+   * `deleteAppData`: trình gỡ xoá cả thư mục dữ liệu %APPDATA%\deskpet sau khi app đã đóng.
+   */
+  run(quit: () => void, deleteAppData = false): { ok: true } | { ok: false; error: string } {
     if (!this.path) return { ok: false, error: 'Bản này không được cài bằng bộ cài nên không có trình gỡ cài đặt.' }
     try {
-      spawn(this.path, [], { detached: true, stdio: 'ignore' }).unref()
+      spawn(this.path, deleteAppData ? ['--delete-app-data'] : [], { detached: true, stdio: 'ignore' }).unref()
     } catch (err) {
       console.error('[uninstall]', err)
       return { ok: false, error: 'Không mở được trình gỡ cài đặt.' }

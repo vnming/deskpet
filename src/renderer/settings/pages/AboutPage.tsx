@@ -2,12 +2,23 @@ import { PackageX, ShieldCheck, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { AppInfo } from '../../../shared/ipc'
 import { Page } from '../components/layout/Page'
-import { Button, Card, ChibiFace, ConfirmDialog, Tag, useToast } from '../components/ui'
+import type { UninstallChoices } from '../../../shared/types'
+import { Button, Card, Checkbox, ChibiFace, Modal, Tag, Toast, useToast } from '../components/ui'
 import styles from './AboutPage.module.css'
+
+const NOTHING: UninstallChoices = { characters: false, reminders: false, settings: false, cache: false }
+
+const CHOICES: { key: keyof UninstallChoices; label: string; description: string }[] = [
+  { key: 'characters', label: 'Nhân vật đã import', description: 'Ảnh nhân vật cùng lời thoại, kích thước, điểm neo của từng nhân vật.' },
+  { key: 'reminders', label: 'Lịch nhắc việc', description: 'Toàn bộ lời nhắc đã tạo.' },
+  { key: 'settings', label: 'Cài đặt', description: 'Hành vi, giao diện, bong bóng thoại, pomodoro: đưa về mặc định.' },
+  { key: 'cache', label: 'Bộ nhớ đệm', description: 'Dữ liệu tạm của app (cache, tuỳ chọn hiển thị nhỏ như thu gọn danh sách).' }
+]
 
 export function AboutPage({ appInfo }: { appInfo: AppInfo | null }): React.JSX.Element {
   const toast = useToast()
   const [confirming, setConfirming] = useState(false)
+  const [choices, setChoices] = useState<UninstallChoices>(NOTHING)
   const [starting, setStarting] = useState(false)
   const supported = appInfo?.uninstallSupported ?? false
 
@@ -15,7 +26,7 @@ export function AboutPage({ appInfo }: { appInfo: AppInfo | null }): React.JSX.E
     setConfirming(false)
     setStarting(true)
     try {
-      const result = await window.settingsApi.uninstall()
+      const result = await window.settingsApi.uninstall(choices)
       if (!result.ok) {
         toast.show(result.error, 'danger')
         setStarting(false)
@@ -55,15 +66,17 @@ export function AboutPage({ appInfo }: { appInfo: AppInfo | null }): React.JSX.E
         description="Mở trình gỡ cài đặt của Windows rồi đóng DeskPet."
       >
         <p className={styles.note}>
-          Cấu hình, nhân vật đã import và lịch nhắc ở <code>%APPDATA%\deskpet</code> được giữ lại, cài lại sẽ dùng tiếp.
-          Muốn xoá sạch thì xoá thư mục đó sau khi gỡ.
+          Mặc định dữ liệu ở <code>%APPDATA%\deskpet</code> được giữ lại. Bạn chọn được phần muốn xoá ở bước tiếp theo.
         </p>
         <div>
           <Button
             variant="danger"
             icon={<Trash2 size={18} aria-hidden="true" />}
             disabled={!supported || starting}
-            onClick={() => setConfirming(true)}
+            onClick={() => {
+              setChoices(NOTHING)
+              setConfirming(true)
+            }}
           >
             {starting ? 'Đang mở trình gỡ…' : 'Gỡ cài đặt DeskPet…'}
           </Button>
@@ -73,15 +86,41 @@ export function AboutPage({ appInfo }: { appInfo: AppInfo | null }): React.JSX.E
         )}
       </Card>
 
-      <ConfirmDialog
+      <Modal
         open={confirming}
-        title="Gỡ cài đặt DeskPet?"
-        message="DeskPet sẽ đóng lại và trình gỡ cài đặt của Windows sẽ mở ra. Dữ liệu của bạn vẫn được giữ."
-        confirmLabel="Gỡ cài đặt"
-        tone="danger"
-        onConfirm={() => void uninstall()}
-        onCancel={() => setConfirming(false)}
-      />
+        title="Gỡ cài đặt DeskPet"
+        onClose={() => setConfirming(false)}
+        actions={
+          <>
+            <Button onClick={() => setConfirming(false)}>Huỷ</Button>
+            <Button variant="danger" icon={<Trash2 size={18} aria-hidden="true" />} onClick={() => void uninstall()}>
+              Gỡ cài đặt
+            </Button>
+          </>
+        }
+      >
+        <div className={styles.uninstall}>
+          <p>DeskPet sẽ đóng lại và trình gỡ cài đặt của Windows sẽ mở ra. Chọn dữ liệu muốn xoá cùng lúc:</p>
+          <div className={styles.choices}>
+            {CHOICES.map((c) => (
+              <Checkbox
+                key={c.key}
+                checked={choices[c.key]}
+                onChange={(on) => setChoices((prev) => ({ ...prev, [c.key]: on }))}
+                label={c.label}
+                description={c.description}
+              />
+            ))}
+          </div>
+          {Object.values(choices).every(Boolean) ? (
+            <Toast tone="warning" message="Đã chọn tất cả: xoá sạch thư mục dữ liệu của DeskPet sau khi gỡ." />
+          ) : Object.values(choices).some(Boolean) ? (
+            <Toast tone="warning" message="Phần đã chọn bị xoá ngay khi bấm Gỡ cài đặt, kể cả nếu sau đó bạn huỷ trình gỡ." />
+          ) : (
+            <p className={styles.note}>Không chọn gì: dữ liệu được giữ nguyên, cài lại sẽ dùng tiếp.</p>
+          )}
+        </div>
+      </Modal>
     </Page>
   )
 }

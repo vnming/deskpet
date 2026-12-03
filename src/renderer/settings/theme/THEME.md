@@ -35,7 +35,7 @@ Token không phụ thuộc chế độ (khối `:root`):
 | Font | `--font-sans` |
 | Cỡ chữ | `--text-xs` `--text-sm` `--text-md` `--text-lg` `--text-xl`, `--leading` |
 | Khoảng cách | `--space-1` (4px) … `--space-6` (32px) |
-| Bo góc | `--radius-card` (22px), `--radius-control` (14px), `--radius-pill` |
+| Bo góc | `--radius-card` (22px), `--radius-control` (14px), `--radius-small` (8px), `--radius-pill` |
 | Nét vẽ | `--outline-width` (2px), `--focus-width` (3px) |
 | Chuyển động | `--duration-fast` (150ms), `--duration-base` (200ms), `--ease` |
 | Kích thước | `--control-height`, `--control-height-sm`, `--tap-target` |

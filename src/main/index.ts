@@ -1,5 +1,5 @@
 // Điểm vào main process: vòng đời app, single instance, nối các service lại với nhau.
-import { Menu, app, nativeTheme } from 'electron'
+import { Menu, app, nativeTheme, session } from 'electron'
 import { IPC } from '../shared/ipc'
 import { SNOOZE_MINUTES } from '../shared/constants'
 import type { AppSettings, SettingsPatch } from '../shared/types'
@@ -7,6 +7,7 @@ import { registerAssetScheme, installAssetProtocol } from './assetProtocol'
 import { AutoStart } from './AutoStart'
 import { CharacterImporter } from './CharacterImporter'
 import { createElectronStoreBackend } from './config/electronStoreBackend'
+import { DEFAULT_SETTINGS } from './config/schema'
 import { ConfigStore } from './ConfigStore'
 import { FullscreenWatcher } from './fullscreen'
 import { IdleWatcher } from './IdleWatcher'
@@ -187,7 +188,25 @@ async function bootstrap(): Promise<void> {
     settingsWindow,
     importer,
     appInfo: { version: app.getVersion(), autoStartSupported: autoStart.supported, uninstallSupported: uninstaller.supported },
-    uninstall: () => uninstaller.run(() => app.quit()),
+    uninstall: async (choices) => {
+      if (!uninstaller.supported) return uninstaller.run(() => app.quit())
+      const all = choices.characters && choices.reminders && choices.settings && choices.cache
+      // Chọn hết: để trình gỡ xoá cả thư mục dữ liệu sau khi app đóng (sạch cả file đang bị khoá).
+      if (!all) {
+        if (choices.characters) for (const c of store.get().characters) await removeCharacter(c.id)
+        if (choices.reminders) for (const r of store.get().reminders) store.removeReminder(r.id)
+        if (choices.settings) {
+          store.updateSettings(structuredClone(DEFAULT_SETTINGS))
+          store.setPomodoro(null)
+        }
+        if (choices.cache) {
+          await session.defaultSession.clearCache()
+          await session.defaultSession.clearCodeCaches({})
+          await session.defaultSession.clearStorageData({ storages: ['localstorage', 'cachestorage', 'shadercache', 'serviceworkers'] })
+        }
+      }
+      return uninstaller.run(() => app.quit(), all)
+    },
     getLedgeStatus: () => {
       const windows = ledgeService?.currentWindows ?? []
       const info = pets.primaryLedgeInfo()

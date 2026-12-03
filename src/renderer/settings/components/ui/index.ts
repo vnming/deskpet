@@ -1,6 +1,7 @@
 // Bộ component dùng chung của Settings. Tất cả chỉ đọc token trong theme/tokens.css.
 export { Button, type ButtonProps, type ButtonVariant } from './Button'
 export { Card } from './Card'
+export { Checkbox } from './Checkbox'
 export { ChibiFace } from './ChibiFace'
 export { cx } from './cx'
 export { EmptyState } from './EmptyState'

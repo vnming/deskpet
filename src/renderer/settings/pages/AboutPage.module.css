@@ -36,3 +36,15 @@
   color: var(--text);
   font-size: var(--text-sm);
 }
+
+.uninstall {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
