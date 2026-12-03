@@ -4,7 +4,7 @@ import { MAX_SHOWN_CHARACTERS } from '../../../shared/constants'
 import { frameSize } from '../../../shared/sprite'
 import type { CharacterPatch, CharacterProfile } from '../../../shared/types'
 import { AnchorGrid } from './AnchorGrid'
-import { BackgroundRemover, isGif, useHasBackground } from './BackgroundRemover'
+import { BackgroundRemover, useHasBackground } from './BackgroundRemover'
 import { AnimationSettings } from './AnimationSettings'
 import checker from './checker.module.css'
 import styles from './CharacterDetail.module.css'
@@ -45,7 +45,6 @@ export function CharacterDetail({ character, isShown, isPrimary, canShowMore, pe
   const previewRef = useRef<HTMLDivElement>(null)
   const [removingBg, setRemovingBg] = useState(false)
   const hasBackground = useHasBackground(character)
-  const gif = isGif(character)
   const box = useContentSize(previewRef)
 
   async function update(patch: CharacterPatch): Promise<void> {
@@ -150,7 +149,6 @@ export function CharacterDetail({ character, isShown, isPrimary, canShowMore, pe
                   size="sm"
                   variant={hasBackground && !character.originalImageFile ? 'primary' : 'secondary'}
                   icon={<Eraser size={16} aria-hidden="true" />}
-                  disabled={gif}
                   onClick={() => setRemovingBg(true)}
                 >
                   {character.originalImageFile ? 'Bỏ nền lại' : 'Bỏ nền'}
@@ -161,7 +159,6 @@ export function CharacterDetail({ character, isShown, isPrimary, canShowMore, pe
                   </Button>
                 )}
               </div>
-              {gif && <span className={styles.hint}>Ảnh GIF động chưa hỗ trợ bỏ nền.</span>}
             </div>
 
             <SizeSlider character={character} onCommit={(scale) => void update({ scale })} />

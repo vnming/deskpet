@@ -1,6 +1,6 @@
 // Cấu hình hoạt ảnh: ảnh tĩnh/GIF, hoặc sprite sheet (lưới khung hình).
 import type { KeyboardEvent } from 'react'
-import { guessSheet } from '../../../shared/sprite'
+import { guessSheet, isAnimatedSource } from '../../../shared/sprite'
 import type { CharacterProfile, SpriteSheet } from '../../../shared/types'
 import { useDraft } from '../useDraft'
 import styles from './AnimationSettings.module.css'
@@ -11,11 +11,9 @@ interface Props {
   onChange(sheet: SpriteSheet | null): void
 }
 
-const isGif = (file: string): boolean => file.toLowerCase().endsWith('.gif')
-
 export function AnimationSettings({ character, onChange }: Props): React.JSX.Element {
   const { sheet } = character
-  const gif = isGif(character.imageFile)
+  const gif = isAnimatedSource(character)
 
   const options = [
     { id: 'single', label: gif ? 'GIF (tự chạy)' : 'Ảnh tĩnh', checked: !sheet, disabled: false, select: () => onChange(null) },

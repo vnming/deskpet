@@ -31,7 +31,11 @@ const api = {
   getLedgeStatus: async () => clone(fixture.ledge),
   importCharacter: async () => ({ ok: false, canceled: true }),
   importCharacterFile: async () => ({ ok: false, canceled: true }),
-  saveProcessedImage: async () => ({ ok: false, error: 'mock' }),
+  // Gửi ảnh đã bỏ nền về harness để ghi ra thư mục ảnh chụp (kiểm tra kết quả thật).
+  saveProcessedImage: async (id, png) => {
+    const file = ipcRenderer.sendSync('shot:save-image', { id, png })
+    return { ok: false, error: 'Bản chụp thử: đã ghi ' + file }
+  },
   restoreOriginalImage: async () => ({ ok: false, error: 'mock' }),
   removeCharacter: async (id) => {
     config.characters = config.characters.filter((c) => c.id !== id)

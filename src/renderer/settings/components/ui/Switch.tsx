@@ -8,11 +8,13 @@ interface SwitchProps {
   label: ReactNode
   description?: ReactNode
   disabled?: boolean
+  /** Ẩn nhãn khỏi màn hình (vẫn đọc được bằng trình đọc màn hình), dùng cho công tắc nhỏ trong danh sách. */
+  labelHidden?: boolean
   className?: string
 }
 
 /** Công tắc bật/tắt: <input type=checkbox role=switch> thật nên bàn phím (Space) và trình đọc màn hình hoạt động đúng. */
-export function Switch({ checked, onChange, label, description, disabled, className }: SwitchProps): React.JSX.Element {
+export function Switch({ checked, onChange, label, description, disabled, labelHidden, className }: SwitchProps): React.JSX.Element {
   const id = useId()
   return (
     <label className={cx(styles.row, disabled && styles.disabled, className)}>
@@ -29,7 +31,7 @@ export function Switch({ checked, onChange, label, description, disabled, classN
       <span className={styles.track} aria-hidden="true">
         <span className={styles.thumb} />
       </span>
-      <span className={styles.text}>
+      <span className={cx(styles.text, labelHidden && 'visually-hidden')}>
         <span className={styles.label}>{label}</span>
         {description && (
           <span id={`${id}-desc`} className={styles.description}>

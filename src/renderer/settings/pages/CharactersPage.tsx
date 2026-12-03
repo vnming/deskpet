@@ -76,6 +76,15 @@ export function CharactersPage({ config }: { config: AppConfig }): React.JSX.Ele
     }
   }
 
+  async function toggleShown(id: string, shown: boolean): Promise<void> {
+    try {
+      const ok = await window.settingsApi.setShown(id, shown)
+      if (!ok) toast.show(`Chỉ bật được tối đa ${MAX_SHOWN_CHARACTERS} nhân vật cùng lúc. Tắt bớt một nhân vật khác trước.`, 'warning')
+    } catch {
+      toast.show('Không đổi được trạng thái bật/tắt.', 'danger')
+    }
+  }
+
   const pick = (): Promise<void> => runImport(() => window.settingsApi.importCharacter())
   const dropFile = (file: File): Promise<void> => runImport(() => window.settingsApi.importCharacterFile(file))
   const dropZone = (compact: boolean, iconOnly = false): React.JSX.Element => (
@@ -124,6 +133,8 @@ export function CharactersPage({ config }: { config: AppConfig }): React.JSX.Ele
                   shownIds={config.shownCharacterIds}
                   selectedId={selectedId}
                   onSelect={setSelectedId}
+                  onToggleShown={(id, shown) => void toggleShown(id, shown)}
+                  canShowMore={config.shownCharacterIds.length < MAX_SHOWN_CHARACTERS}
                   collapsed={collapsed}
                 />
               </div>

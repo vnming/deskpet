@@ -100,14 +100,13 @@ export class CharacterImporter {
 
   /**
    * Lưu ảnh PNG đã bỏ nền (renderer xử lý) làm ảnh đang dùng, giữ ảnh gốc để khôi phục.
-   * Ảnh phải là PNG đúng kích thước ảnh gốc; tên file mới mỗi lần để cửa sổ nhân vật không dùng ảnh cũ trong cache.
+   * Ảnh phải là PNG (hoặc APNG cho GIF động) đúng kích thước ảnh gốc; tên file mới mỗi lần để cửa sổ nhân vật không dùng ảnh cũ trong cache.
    */
   async saveProcessedImage(
     profile: CharacterProfile,
     png: Uint8Array
   ): Promise<{ imageFile: string; originalImageFile: string }> {
     const original = profile.originalImageFile ?? profile.imageFile
-    if (extname(original).toLowerCase() === '.gif') throw new ImportError('Ảnh GIF động chưa hỗ trợ bỏ nền.')
     if (png.byteLength > PROCESSED_MAX_BYTES) throw new ImportError('Ảnh sau khi bỏ nền quá lớn.')
     let dims: ReturnType<typeof imageSize>
     try {

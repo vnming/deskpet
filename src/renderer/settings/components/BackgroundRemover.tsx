@@ -1,6 +1,9 @@
 // Hộp thoại "Bỏ nền": cắt nền ảnh nhân vật ngay trong app (offline), xem trước trước/sau rồi lưu thành PNG trong suốt.
+// GIF động: tách từng khung bằng ImageDecoder (WebCodecs của Chromium), cắt nền từng khung theo cùng một màu nền,
+// rồi ghép lại thành APNG (PNG động, giữ được viền mịn mà GIF không có).
 import { Eraser } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { encodeApng, type ApngFrame } from '../../../shared/apng'
 import { characterAssetUrl } from '../../../shared/constants'
 import {
   DEFAULT_REMOVE_BACKGROUND,
@@ -9,26 +12,31 @@ import {
   type RemoveBackgroundOptions,
   type Rgb
 } from '../../../shared/removeBackground'
+import { isAnimatedSource } from '../../../shared/sprite'
 import type { CharacterProfile } from '../../../shared/types'
 import styles from './BackgroundRemover.module.css'
 import checker from './checker.module.css'
-import { Button, Modal, Slider, Switch, cx, useToast } from './ui'
+import { Button, Modal, Slider, Switch, Tag, cx, useToast } from './ui'
 
 /** Cạnh dài của ảnh xem trước (px): xử lý nhanh khi kéo thanh trượt; ảnh thật xử lý đủ độ phân giải khi lưu. */
 const PREVIEW_MAX = 320
+/** Giới hạn để không ngốn bộ nhớ: số khung và tổng số điểm ảnh của mọi khung GIF. */
+const GIF_MAX_FRAMES = 300
+const GIF_MAX_TOTAL_PIXELS = 120_000_000
 
 interface Source {
-  image: HTMLImageElement
+  width: number
+  height: number
+  /** Khung đầu (dùng để xem trước). */
+  first: CanvasImageSource
+  /** Mọi khung đã giải mã (chỉ có với GIF). */
+  frames: { data: ImageData; delayMs: number }[] | null
   background: Rgb | null
 }
 
 /** URL ảnh gốc lúc import (bỏ nền luôn tính lại từ ảnh gốc, không chồng lên bản đã cắt). */
 export function originalImageUrl(character: CharacterProfile): string {
   return characterAssetUrl(character.id, character.originalImageFile ?? character.imageFile)
-}
-
-export function isGif(character: CharacterProfile): boolean {
-  return (character.originalImageFile ?? character.imageFile).toLowerCase().endsWith('.gif')
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
@@ -41,24 +49,94 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   })
 }
 
-function pixels(image: HTMLImageElement, width: number, height: number): ImageData {
+function context(width: number, height: number): CanvasRenderingContext2D {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) throw new Error('Không tạo được canvas')
+  return ctx
+}
+
+function pixels(image: CanvasImageSource, width: number, height: number): ImageData {
+  const ctx = context(width, height)
   ctx.drawImage(image, 0, 0, width, height)
   return ctx.getImageData(0, 0, width, height)
 }
 
-/** Ảnh hiện tại của nhân vật còn nền không (lấy mẫu nhỏ 64px nên rất nhẹ). */
+async function loadStatic(url: string): Promise<Source> {
+  const image = await loadImage(url)
+  const full = pixels(image, image.naturalWidth, image.naturalHeight)
+  return {
+    width: image.naturalWidth,
+    height: image.naturalHeight,
+    first: image,
+    frames: null,
+    background: estimateBackground(full.data, full.width, full.height)
+  }
+}
+
+async function loadGif(url: string): Promise<Source> {
+  if (typeof ImageDecoder === 'undefined') throw new Error('Trình duyệt không hỗ trợ giải mã GIF')
+  const bytes = await (await fetch(url)).arrayBuffer()
+  const decoder = new ImageDecoder({ data: bytes, type: 'image/gif' })
+  try {
+    await decoder.tracks.ready
+    const track = decoder.tracks.selectedTrack
+    const count = track?.frameCount ?? 1
+    const frames: { data: ImageData; delayMs: number }[] = []
+    for (let i = 0; i < count; i++) {
+      const { image } = await decoder.decode({ frameIndex: i })
+      try {
+        const width = image.displayWidth
+        const height = image.displayHeight
+        if (i === 0 && (count > GIF_MAX_FRAMES || width * height * count > GIF_MAX_TOTAL_PIXELS)) {
+          throw new TooLargeError()
+        }
+        frames.push({ data: pixels(image, width, height), delayMs: (image.duration ?? 100_000) / 1000 })
+      } finally {
+        image.close()
+      }
+    }
+    const first = frames[0]
+    if (!first) throw new Error('GIF không có khung hình')
+    const firstCtx = context(first.data.width, first.data.height)
+    firstCtx.putImageData(first.data, 0, 0)
+    return {
+      width: first.data.width,
+      height: first.data.height,
+      first: firstCtx.canvas,
+      frames,
+      background: estimateBackground(first.data.data, first.data.width, first.data.height)
+    }
+  } finally {
+    decoder.close()
+  }
+}
+
+class TooLargeError extends Error {}
+
+/** Nén zlib cho PNG bằng CompressionStream có sẵn trong Chromium. */
+async function deflate(data: Uint8Array): Promise<Uint8Array> {
+  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new CompressionStream('deflate'))
+  return new Uint8Array(await new Response(stream).arrayBuffer())
+}
+
+async function encodeStatic(data: ImageData): Promise<Uint8Array> {
+  const ctx = context(data.width, data.height)
+  ctx.putImageData(data, 0, 0)
+  const blob = await new Promise<Blob | null>((resolve) => ctx.canvas.toBlob(resolve, 'image/png'))
+  if (!blob) throw new Error('Không mã hoá được PNG')
+  return new Uint8Array(await blob.arrayBuffer())
+}
+
+/** Ảnh hiện tại của nhân vật còn nền không (lấy mẫu nhỏ 64px nên rất nhẹ; GIF xét khung đầu). */
 export function useHasBackground(character: CharacterProfile): boolean {
   const [has, setHas] = useState(false)
   const url = characterAssetUrl(character.id, character.imageFile)
   useEffect(() => {
     let alive = true
     setHas(false)
-    if (isGif(character)) return
     loadImage(url)
       .then((img) => {
         const scale = Math.min(1, 64 / Math.max(img.naturalWidth, img.naturalHeight))
@@ -71,7 +149,7 @@ export function useHasBackground(character: CharacterProfile): boolean {
     return () => {
       alive = false
     }
-  }, [url, character])
+  }, [url])
   return has
 }
 
@@ -84,40 +162,45 @@ interface Props {
 export function BackgroundRemover({ character, open, onClose }: Props): React.JSX.Element {
   const toast = useToast()
   const [source, setSource] = useState<Source | null>(null)
-  const [loadError, setLoadError] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [options, setOptions] = useState<RemoveBackgroundOptions>(DEFAULT_REMOVE_BACKGROUND)
-  const [saving, setSaving] = useState(false)
+  const [progress, setProgress] = useState<string | null>(null)
   const previewRef = useRef<HTMLCanvasElement>(null)
   const url = originalImageUrl(character)
+  const animated = isAnimatedSource(character)
 
   useEffect(() => {
     if (!open) return
     let alive = true
     setSource(null)
-    setLoadError(false)
-    loadImage(url)
-      .then((image) => {
-        const full = pixels(image, image.naturalWidth, image.naturalHeight)
-        if (alive) setSource({ image, background: estimateBackground(full.data, full.width, full.height) })
+    setLoadError(null)
+    ;(animated ? loadGif(url) : loadStatic(url))
+      .then((loaded) => {
+        if (alive) setSource(loaded)
       })
-      .catch(() => {
-        if (alive) setLoadError(true)
+      .catch((err: unknown) => {
+        if (!alive) return
+        setLoadError(
+          err instanceof TooLargeError
+            ? `GIF quá lớn để bỏ nền (tối đa ${GIF_MAX_FRAMES} khung).`
+            : 'Không tải được ảnh.'
+        )
       })
     return () => {
       alive = false
     }
-  }, [open, url])
+  }, [open, url, animated])
 
-  const scale = source ? Math.min(1, PREVIEW_MAX / Math.max(source.image.naturalWidth, source.image.naturalHeight)) : 1
-  const previewW = source ? Math.max(1, Math.round(source.image.naturalWidth * scale)) : 0
-  const previewH = source ? Math.max(1, Math.round(source.image.naturalHeight * scale)) : 0
+  const scale = source ? Math.min(1, PREVIEW_MAX / Math.max(source.width, source.height)) : 1
+  const previewW = source ? Math.max(1, Math.round(source.width * scale)) : 0
+  const previewH = source ? Math.max(1, Math.round(source.height * scale)) : 0
 
-  // Vẽ lại ảnh "sau" mỗi khi đổi tuỳ chọn (gộp theo khung hình để kéo thanh trượt mượt).
+  // Vẽ lại ảnh "sau" (khung đầu) mỗi khi đổi tuỳ chọn, gộp theo khung hình để kéo thanh trượt mượt.
   useEffect(() => {
     const canvas = previewRef.current
     if (!source || !canvas) return
     const frame = requestAnimationFrame(() => {
-      const data = pixels(source.image, previewW, previewH)
+      const data = pixels(source.first, previewW, previewH)
       removeBackground(data.data, previewW, previewH, options, source.background)
       canvas.width = previewW
       canvas.height = previewH
@@ -126,20 +209,30 @@ export function BackgroundRemover({ character, open, onClose }: Props): React.JS
     return () => cancelAnimationFrame(frame)
   }, [source, options, previewW, previewH])
 
+  async function encode(loaded: Source): Promise<Uint8Array> {
+    if (!loaded.frames) {
+      const data = pixels(loaded.first, loaded.width, loaded.height)
+      removeBackground(data.data, loaded.width, loaded.height, options, loaded.background)
+      return encodeStatic(data)
+    }
+    const out: ApngFrame[] = []
+    for (const [index, frame] of loaded.frames.entries()) {
+      setProgress(`Đang xử lý khung ${index + 1}/${loaded.frames.length}…`)
+      // Nhường luồng giao diện giữa các khung để thanh tiến độ cập nhật.
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      const rgba = new Uint8ClampedArray(frame.data.data)
+      removeBackground(rgba, loaded.width, loaded.height, options, loaded.background)
+      out.push({ rgba, delayMs: frame.delayMs })
+    }
+    setProgress('Đang ghép ảnh động…')
+    return encodeApng(loaded.width, loaded.height, out, deflate)
+  }
+
   async function apply(): Promise<void> {
     if (!source) return
-    setSaving(true)
+    setProgress('Đang xử lý…')
     try {
-      const { naturalWidth: w, naturalHeight: h } = source.image
-      const data = pixels(source.image, w, h)
-      removeBackground(data.data, w, h, options, source.background)
-      const canvas = document.createElement('canvas')
-      canvas.width = w
-      canvas.height = h
-      canvas.getContext('2d')?.putImageData(data, 0, 0)
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-      if (!blob) throw new Error('Không mã hoá được PNG')
-      const result = await window.settingsApi.saveProcessedImage(character.id, new Uint8Array(await blob.arrayBuffer()))
+      const result = await window.settingsApi.saveProcessedImage(character.id, await encode(source))
       if (result.ok) {
         toast.show('Đã bỏ nền. Ảnh gốc vẫn được giữ để khôi phục.', 'success')
         onClose()
@@ -149,29 +242,39 @@ export function BackgroundRemover({ character, open, onClose }: Props): React.JS
     } catch {
       toast.show('Bỏ nền thất bại. Thử lại với ngưỡng khác.', 'danger')
     } finally {
-      setSaving(false)
+      setProgress(null)
     }
   }
 
   const update = (patch: Partial<RemoveBackgroundOptions>): void => setOptions((current) => ({ ...current, ...patch }))
   const noBackground = source !== null && source.background === null
+  const busy = progress !== null
 
   return (
     <Modal
       open={open}
       size="lg"
       title="Bỏ nền ảnh nhân vật"
-      onClose={onClose}
+      onClose={() => {
+        if (!busy) onClose()
+      }}
       actions={
         <>
-          <Button onClick={onClose}>Huỷ</Button>
+          {progress && (
+            <span className={styles.progress} role="status">
+              {progress}
+            </span>
+          )}
+          <Button onClick={onClose} disabled={busy}>
+            Huỷ
+          </Button>
           <Button
             variant="primary"
             icon={<Eraser size={18} aria-hidden="true" />}
-            disabled={!source || noBackground || saving}
+            disabled={!source || noBackground || busy}
             onClick={() => void apply()}
           >
-            {saving ? 'Đang lưu…' : 'Áp dụng'}
+            {busy ? 'Đang lưu…' : 'Áp dụng'}
           </Button>
         </>
       }
@@ -186,15 +289,20 @@ export function BackgroundRemover({ character, open, onClose }: Props): React.JS
           </figure>
           <figure className={styles.figure}>
             <div className={cx(styles.frame, checker.checker)}>
-              {source && (
-                <canvas ref={previewRef} className={styles.image} aria-label="Ảnh sau khi bỏ nền" />
-              )}
-              {!source && !loadError && <span className={styles.status}>Đang tải ảnh…</span>}
-              {loadError && <span className={styles.status}>Không tải được ảnh.</span>}
+              {source && <canvas ref={previewRef} className={styles.image} aria-label="Ảnh sau khi bỏ nền" />}
+              {!source && !loadError && <span className={styles.status}>{animated ? 'Đang tách khung GIF…' : 'Đang tải ảnh…'}</span>}
+              {loadError && <span className={styles.status}>{loadError}</span>}
             </div>
-            <figcaption>Sau</figcaption>
+            <figcaption>{source?.frames ? 'Sau (khung đầu)' : 'Sau'}</figcaption>
           </figure>
         </div>
+
+        {source?.frames && (
+          <p className={styles.detected}>
+            <Tag tone="info">GIF {source.frames.length} khung</Tag>
+            Áp dụng cho mọi khung, lưu thành ảnh động APNG có viền mịn.
+          </p>
+        )}
 
         {noBackground ? (
           <p className={styles.note}>Viền ảnh đã trong suốt, không có nền để bỏ.</p>

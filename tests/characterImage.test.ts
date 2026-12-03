@@ -93,13 +93,17 @@ describe('ảnh đã bỏ nền', () => {
     expect(readdirSync(join(root, 'cat'))).toEqual(['sprite.png'])
   })
 
-  it('từ chối ảnh sai kích thước, không phải PNG, hoặc nhân vật GIF', async () => {
+  it('từ chối ảnh sai kích thước hoặc không phải PNG', async () => {
     await expect(importer.saveProcessedImage(profile(), png(5, 3))).rejects.toBeInstanceOf(ImportError)
     await expect(importer.saveProcessedImage(profile(), new Uint8Array([1, 2, 3]))).rejects.toBeInstanceOf(ImportError)
-    await expect(importer.saveProcessedImage(profile({ imageFile: 'sprite.gif' }), png(4, 3))).rejects.toBeInstanceOf(
-      ImportError
-    )
     expect(readdirSync(join(root, 'cat'))).toEqual(['sprite.png'])
+  })
+
+  it('nhân vật GIF: lưu bản APNG/PNG, ảnh gốc vẫn là file GIF', async () => {
+    writeFileSync(join(root, 'cat', 'sprite.gif'), 'GIF89a')
+    const saved = await importer.saveProcessedImage(profile({ imageFile: 'sprite.gif' }), png(4, 3))
+    expect(saved.originalImageFile).toBe('sprite.gif')
+    expect(saved.imageFile).toMatch(/\.png$/)
   })
 
   it('không có ảnh gốc thì không khôi phục được', async () => {

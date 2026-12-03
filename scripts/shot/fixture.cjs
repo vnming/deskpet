@@ -94,6 +94,69 @@ function makeBackgroundPng() {
   return { png: encodePng(size, size, rgba), width: size, height: size }
 }
 
+/** GIF động 6 khung: quả bóng nảy trên nền xanh nhạt đặc (không trong suốt), để thử "Bỏ nền" cho GIF. */
+function makeGifWithBackground() {
+  const W = 120
+  const H = 120
+  const FRAMES = 6
+  const palette = [[200, 235, 210], [250, 170, 90], [60, 40, 50], [255, 255, 255]]
+  while (palette.length < 256) palette.push([0, 0, 0])
+  const bytes = []
+  const u16 = (n) => bytes.push(n & 255, n >> 8)
+  bytes.push(...Buffer.from('GIF89a'))
+  u16(W)
+  u16(H)
+  bytes.push(0xf7, 0, 0)
+  for (const [r, g, b] of palette) bytes.push(r, g, b)
+  bytes.push(0x21, 0xff, 11, ...Buffer.from('NETSCAPE2.0'), 3, 1, 0, 0, 0)
+  for (let f = 0; f < FRAMES; f++) {
+    const cy = 40 + (f < FRAMES / 2 ? f : FRAMES - f) * 10
+    const px = new Uint8Array(W * H)
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const d = Math.hypot(x - 60, y - cy)
+        px[y * W + x] = d < 23 ? 1 : d < 27 ? 2 : 0
+        if (Math.hypot(x - 52, y - (cy - 6)) < 5) px[y * W + x] = 3
+      }
+    }
+    bytes.push(0x21, 0xf9, 4, 0x04, 12, 0, 0, 0) // dispose = 1, không trong suốt, 120 ms
+    bytes.push(0x2c)
+    u16(0)
+    u16(0)
+    u16(W)
+    u16(H)
+    bytes.push(0)
+    // LZW mã 9 bit cố định: CLEAR sau mỗi 254 điểm nên bảng mã không lên 10 bit.
+    const codes = [256]
+    for (let i = 0; i < px.length; i++) {
+      if (i > 0 && i % 254 === 0) codes.push(256)
+      codes.push(px[i])
+    }
+    codes.push(257)
+    const data = []
+    let acc = 0
+    let nbits = 0
+    for (const c of codes) {
+      acc |= c << nbits
+      nbits += 9
+      while (nbits >= 8) {
+        data.push(acc & 255)
+        acc >>= 8
+        nbits -= 8
+      }
+    }
+    if (nbits > 0) data.push(acc & 255)
+    bytes.push(8)
+    for (let i = 0; i < data.length; i += 255) {
+      const block = data.slice(i, i + 255)
+      bytes.push(block.length, ...block)
+    }
+    bytes.push(0)
+  }
+  bytes.push(0x3b)
+  return { gif: Buffer.from(bytes), width: W, height: H }
+}
+
 function pngSize(file) {
   const buf = readFileSync(file)
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) }
@@ -115,6 +178,8 @@ function createFixture(rootDir, tmpDir) {
   writeFileSync(sheetPath, sheet.png)
   const withBg = makeBackgroundPng()
   writeFileSync(join(tmpDir, 'withbg.png'), withBg.png)
+  const gif = makeGifWithBackground()
+  writeFileSync(join(tmpDir, 'withbg.gif'), gif.gif)
 
   const now = Date.now()
   const character = (id, name, imageFile, extra) => ({
@@ -137,6 +202,7 @@ function createFixture(rootDir, tmpDir) {
   const characters = [
     character('cat', 'Mèo Cam', 'sprite.png'),
     character('ball', 'Bé Cam Có Nền', 'withbg.png', { naturalWidth: withBg.width, naturalHeight: withBg.height }),
+    character('gif', 'Bóng Nảy GIF', 'withbg.gif', { naturalWidth: gif.width, naturalHeight: gif.height }),
     character('bun', 'Bánh Bao', 'sheet.png', {
       naturalWidth: sheet.width,
       naturalHeight: sheet.height,

@@ -110,6 +110,11 @@ async function main() {
   const tmpDir = mkdtempSync(join(tmpdir(), 'deskpet-shots-'))
   app.setPath('userData', join(tmpDir, 'userData'))
   const fixture = createFixture(ROOT, tmpDir)
+  ipcMain.on('shot:save-image', (event, { id, png }) => {
+    const file = join(args.out, 'processed-' + id + '.png')
+    writeFileSync(file, Buffer.from(png))
+    event.returnValue = file
+  })
   ipcMain.on('shot:fixture', (event) => {
     event.returnValue = fixture
   })
@@ -119,7 +124,7 @@ async function main() {
   protocol.handle(ASSET_SCHEME, (request) => {
     const url = new URL(request.url)
     const path = decodeURIComponent(url.pathname)
-    const file = path.endsWith('sheet.png') ? sheetFile : path.endsWith('withbg.png') ? join(tmpDir, 'withbg.png') : petFile
+    const file = path.endsWith('sheet.png') ? sheetFile : path.endsWith('withbg.png') ? join(tmpDir, 'withbg.png') : path.endsWith('withbg.gif') ? join(tmpDir, 'withbg.gif') : petFile
     return net.fetch(pathToFileURL(file).toString()).then((res) => {
       const headers = new Headers(res.headers)
       headers.set('Access-Control-Allow-Origin', '*')

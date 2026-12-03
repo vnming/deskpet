@@ -52,3 +52,8 @@ export function guessSheet(width: number, height: number): SpriteSheet {
   const rows = height > width ? Math.max(1, Math.round(height / width)) : 1
   return { columns, rows, frameCount: columns * rows, fps: 8 }
 }
+
+/** Ảnh gốc lúc import là GIF động (kể cả khi đang dùng bản APNG đã bỏ nền). */
+export function isAnimatedSource(character: { imageFile: string; originalImageFile: string | null }): boolean {
+  return (character.originalImageFile ?? character.imageFile).toLowerCase().endsWith('.gif')
+}
