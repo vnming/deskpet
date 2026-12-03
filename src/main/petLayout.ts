@@ -160,3 +160,35 @@ export function rectContains(rect: Rect, point: Point): boolean {
     point.x >= rect.x && point.x <= rect.x + rect.width && point.y >= rect.y && point.y <= rect.y + rect.height
   )
 }
+
+// ---------- Đi sang màn hình khác ----------
+
+/** Hai màn hình coi là kề nhau nếu mép cách nhau không quá chừng này (DIP, sai số làm tròn khi khác DPI). */
+const ADJACENT_TOLERANCE = 2
+
+/**
+ * Lối sang màn hình kề trái/phải của vùng làm việc `area`: màn hình có mép dọc chạm mép `area` và chồng lên nhau
+ * theo chiều dọc. Đi thẳng qua được nếu sàn hiện tại nằm trong màn hình kề, nếu không thì phải nhảy sang.
+ */
+export function exitsFor(
+  profile: LayoutProfile,
+  area: Rect,
+  areas: readonly Rect[],
+  scale = profile.scale
+): NonNullable<World['exits']> {
+  const here = worldFor(profile, area, scale)
+  const exits: NonNullable<World['exits']> = {}
+  for (const other of areas) {
+    if (other.x === area.x && other.y === area.y && other.width === area.width && other.height === area.height) continue
+    const overlap = Math.min(area.y + area.height, other.y + other.height) - Math.max(area.y, other.y)
+    if (overlap <= 0) continue
+    const there = worldFor(profile, other, scale)
+    const walk = here.floorY >= other.y && here.floorY <= other.y + other.height
+    if (Math.abs(other.x - (area.x + area.width)) <= ADJACENT_TOLERANCE) {
+      if (!exits.right || there.floorY > exits.right.floorY) exits.right = { x: there.minX, floorY: there.floorY, walk }
+    } else if (Math.abs(other.x + other.width - area.x) <= ADJACENT_TOLERANCE) {
+      if (!exits.left || there.floorY > exits.left.floorY) exits.left = { x: there.maxX, floorY: there.floorY, walk }
+    }
+  }
+  return exits
+}

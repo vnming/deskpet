@@ -19,7 +19,7 @@ import type {
 } from '../shared/types'
 import { CLIMB_CHANCE, PetBehavior, type BehaviorEffect, type Surface, type World } from './behavior/PetBehavior'
 import { ledgesForWorld } from './ledges'
-import { HEADROOM_CLIP, boundsForFoot, defaultFoot, placeBubble, worldFor, type Rect, type Size } from './petLayout'
+import { HEADROOM_CLIP, boundsForFoot, defaultFoot, exitsFor, placeBubble, worldFor, type Rect, type Size } from './petLayout'
 import { loadRendererPage, preloadPath } from './paths'
 import type { ScreenService } from './ScreenService'
 
@@ -501,7 +501,12 @@ export class PetWindow {
 
   private world(): World {
     const area = this.screens.getWorkAreaNear(this.behavior.foot)
-    const base = worldFor(this.layoutProfile(), area, this.scale())
+    const profile = this.layoutProfile()
+    const scale = this.scale()
+    const plain = worldFor(profile, area, scale)
+    const base = this.settings.crossDisplays
+      ? { ...plain, exits: exitsFor(profile, area, this.screens.getAllWorkAreas(), scale) }
+      : plain
     return this.ledges.length > 0 ? { ...base, surfaces: ledgesForWorld(this.ledges, base) } : base
   }
 

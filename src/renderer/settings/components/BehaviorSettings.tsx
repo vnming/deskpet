@@ -50,6 +50,13 @@ export function BehaviorSettings({ settings }: { settings: AppSettings }): React
         description="Khi rảnh, nhân vật thỉnh thoảng nhảy lên mép trên một cửa sổ ở gần (cần bật “Đứng trên cửa sổ khác”)."
       />
 
+      <Switch
+        checked={settings.crossDisplays}
+        onChange={(crossDisplays) => update({ crossDisplays })}
+        label="Đi sang màn hình khác"
+        description="Khi máy có nhiều màn hình đặt cạnh nhau, nhân vật tự đi qua mép nối (hoặc nhảy sang nếu hai màn hình lệch độ cao)."
+      />
+
       <Select
         label="Ngủ khi bạn rời máy"
         value={settings.sleepAfterMinutes}

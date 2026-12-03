@@ -31,6 +31,11 @@ export class ScreenService {
     return screen.getDisplayNearestPoint(roundPoint(point)).workArea
   }
 
+  /** Vùng làm việc của mọi màn hình đang kết nối (DIP). */
+  getAllWorkAreas(): Rect[] {
+    return screen.getAllDisplays().map((d) => d.workArea)
+  }
+
   /** true nếu điểm nằm trong vùng làm việc của một màn hình nào đó. */
   isPointVisible(point: Point): boolean {
     return screen.getAllDisplays().some((d) => rectContains(d.workArea, point))

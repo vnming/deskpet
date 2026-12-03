@@ -121,7 +121,8 @@ const SettingsReq = z
     doNotDisturbUntil: z.number().nullable(),
     autoHideFullscreen: z.boolean(),
     walkOnWindows: z.boolean(),
-    autoClimb: z.boolean()
+    autoClimb: z.boolean(),
+    crossDisplays: z.boolean()
   })
   .partial()
   .strict()

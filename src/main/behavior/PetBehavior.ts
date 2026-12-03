@@ -27,6 +27,18 @@ export interface World {
   minY: number
   /** Các bề mặt đứng được ngoài sàn (mép trên cửa sổ khác), toạ độ điểm chân. */
   surfaces?: Surface[]
+  /** Lối sang màn hình kề bên trái/phải (chỉ dùng khi đang đứng trên sàn). */
+  exits?: { left?: WorldExit; right?: WorldExit }
+}
+
+/** Lối sang màn hình kề bên. */
+export interface WorldExit {
+  /** Điểm chân ở mép gần của màn hình kề (minX nếu bên phải, maxX nếu bên trái). */
+  x: number
+  /** Sàn của màn hình kề. */
+  floorY: number
+  /** true: sàn hiện tại nằm trong màn hình kề nên đi thẳng qua được; false: phải nhảy sang. */
+  walk: boolean
 }
 
 /** Một đoạn nằm ngang nhân vật đứng được. */
@@ -89,6 +101,10 @@ export const DEFAULT_BEHAVIOR: BehaviorConfig = {
 
 /** Nhảy vọt qua mép gờ thêm chừng này (DIP) rồi mới rơi xuống gờ: nhìn tự nhiên hơn là vừa chạm tới đã đáp. */
 const JUMP_OVERSHOOT = 36
+/** Sàn bên màn hình kề cao hơn chân quá chừng này (DIP) thì nhảy lên, thấp hơn thì đặt thẳng lên. */
+const STEP_UP = 24
+/** Nhảy lên sàn cao hơn: đáp cách chỗ đứng chừng này theo hướng đang đi. */
+const HOP_ACROSS = 40
 /** Gờ thấp hơn mức này so với chân thì không cần nhảy. */
 const MIN_CLIMB_RISE = 24
 /** Chừa mép gờ khi chọn điểm đáp (DIP), để không đáp sát mép rồi rơi ngay. */
@@ -263,7 +279,11 @@ export class PetBehavior {
         }
         this.walkRemaining -= step
         const hitEdge = clampedX !== nextX
-        if (hitEdge && this.onLedge() && this.random() < this.config.edgeHopChance) {
+        const exit = hitEdge && !this.onLedge() ? (this._facing === 1 ? world.exits?.right : world.exits?.left) : undefined
+        if (exit && !exit.walk) {
+          // Màn hình kề lệch độ cao: nhảy sang sàn bên đó.
+          this.startJump(now, { x: exit.x, y: exit.floorY })
+        } else if (hitEdge && this.onLedge() && this.random() < this.config.edgeHopChance) {
           // Bước qua mép gờ cửa sổ: không còn chỗ đứng nên rơi xuống.
           this._foot.x = Math.min(world.maxX, Math.max(world.minX, this._facing === 1 ? hi + 1 : lo - 1))
           this.effects.push({ type: 'moved' })
@@ -292,7 +312,8 @@ export class PetBehavior {
 
       case 'jump': {
         this.fallSpeed = Math.min(this.config.maxFallSpeed, this.fallSpeed + this.config.gravity * dt)
-        const nextX = Math.min(world.maxX, Math.max(world.minX, this._foot.x + this.velX * dt))
+        const [minX, maxX] = this.xRange(world)
+        const nextX = Math.min(maxX, Math.max(minX, this._foot.x + this.velX * dt))
         const nextY = this._foot.y + this.fallSpeed * dt
         // Đang bay lên thì xuyên qua mọi gờ; chỉ đáp xuống khi đã qua đỉnh quỹ đạo và đang rơi.
         const landing = this.fallSpeed > 0 ? this.findLanding(world, nextX, this._foot.y, nextY) : undefined
@@ -341,7 +362,9 @@ export class PetBehavior {
 
   /** Sàn hoặc màn hình thay đổi: giữ nhân vật trong vùng hợp lệ. */
   private keepInsideWorld(world: World, now: number): void {
-    const x = Math.min(world.maxX, Math.max(world.minX, this._foot.x))
+    // Đang rơi thì phải nằm trên sàn (kể cả vừa sang màn hình kề cao hơn, chân còn ở dải mép) để chắc chắn đáp xuống.
+    const [minX, maxX] = this._state === 'fall' ? this.floorRange(world) : this.xRange(world)
+    const x = Math.min(maxX, Math.max(minX, this._foot.x))
     if (x !== this._foot.x) {
       this._foot.x = x
       this.effects.push({ type: 'moved' })
@@ -353,6 +376,14 @@ export class PetBehavior {
     }
     if (this._state === 'fall' || this._state === 'jump') return
     if (this._foot.y > world.floorY + FLOOR_EPSILON) {
+      // Vừa đi qua mép nối sang màn hình kề có sàn cao hơn hẳn (chân còn ở dải mép, ngoài [minX, maxX]): nhảy lên
+      // thay vì dịch tức thời. Sàn đổi vì lý do khác (taskbar cao lên) thì đặt thẳng lên như cũ.
+      const justCrossed = this._foot.x < world.minX || this._foot.x > world.maxX
+      if (justCrossed && this._foot.y - world.floorY > STEP_UP && this._state !== 'sleep') {
+        const [lo, hi] = this.floorRange(world)
+        this.startJump(now, { x: Math.min(hi, Math.max(lo, this._foot.x + this._facing * HOP_ACROSS)), y: world.floorY })
+        return
+      }
       // Sàn dâng lên (vd. taskbar cao hơn): đặt lại lên sàn.
       this._foot.y = world.floorY
       this.support = { id: FLOOR_ID, originX: world.minX }
@@ -438,9 +469,11 @@ export class PetBehavior {
    */
   private startJump(now: number, target: Point): void {
     const g = this.config.gravity
-    const rise = this._foot.y - target.y + JUMP_OVERSHOOT
+    // Bay lên cao hơn đích JUMP_OVERSHOOT (đích thấp hơn chân thì vẫn nảy lên một chút) rồi rơi xuống đích.
+    const rise = Math.max(JUMP_OVERSHOOT, this._foot.y - target.y + JUMP_OVERSHOOT)
+    const drop = rise - (this._foot.y - target.y)
     const vy = -Math.sqrt(2 * g * rise)
-    const flightTime = -vy / g + Math.sqrt((2 * JUMP_OVERSHOOT) / g)
+    const flightTime = -vy / g + Math.sqrt((2 * drop) / g)
     this.velX = (target.x - this._foot.x) / flightTime
     this.fallSpeed = vy
     this.support = null
@@ -451,7 +484,7 @@ export class PetBehavior {
   private allSurfaces(world: World): Surface[] {
     return [
       ...(world.surfaces ?? []),
-      { id: FLOOR_ID, x1: world.minX, x2: world.maxX, y: world.floorY, originX: world.minX }
+      { id: FLOOR_ID, x1: this.floorRange(world)[0], x2: this.floorRange(world)[1], y: world.floorY, originX: world.minX }
     ]
   }
 
@@ -466,8 +499,23 @@ export class PetBehavior {
   }
 
   /** Khoảng điểm chân được đi trên bề mặt hiện tại. */
+  /** Khoảng x của sàn: nối dài sang màn hình kề đi thẳng qua được (nhân vật đứng vắt qua mép nối hai màn hình). */
+  private floorRange(world: World): [number, number] {
+    const { left, right } = world.exits ?? {}
+    return [
+      left?.walk ? Math.min(world.minX, left.x) : world.minX,
+      right?.walk ? Math.max(world.maxX, right.x) : world.maxX
+    ]
+  }
+
+  /** Khoảng x được phép nói chung, kể cả lúc đang nhảy sang màn hình kề. */
+  private xRange(world: World): [number, number] {
+    const { left, right } = world.exits ?? {}
+    return [left ? Math.min(world.minX, left.x) : world.minX, right ? Math.max(world.maxX, right.x) : world.maxX]
+  }
+
   private walkBounds(world: World): [number, number] {
-    if (!this.onLedge()) return [world.minX, world.maxX]
+    if (!this.onLedge()) return this.floorRange(world)
     const s = this.surfaceAt(world, this._foot.x, this._foot.y)
     if (!s) return [world.minX, world.maxX]
     return [Math.max(world.minX, s.x1), Math.min(world.maxX, s.x2)]
@@ -487,8 +535,10 @@ export class PetBehavior {
       return
     }
     const [lo, hi] = this.walkBounds(world)
-    const roomLeft = this._foot.x - lo
-    const roomRight = hi - this._foot.x
+    // Có lối sang màn hình kề: hướng đó luôn đủ chỗ để đi (tới mép thì đi tiếp hoặc nhảy sang).
+    const beyond = (exit: WorldExit | undefined): number => (exit && !this.onLedge() ? this.config.walkMaxDistance : 0)
+    const roomLeft = this._foot.x - lo + beyond(world.exits?.left)
+    const roomRight = hi - this._foot.x + beyond(world.exits?.right)
     const min = this.config.walkMinDistance
     let direction: Facing
     if (roomLeft < min && roomRight < min && this.onLedge()) {

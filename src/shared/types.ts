@@ -137,6 +137,8 @@ export interface AppSettings {
   walkOnWindows: boolean
   /** Nhân vật tự nhảy lên cửa sổ gần đó (cần walkOnWindows). */
   autoClimb: boolean
+  /** Nhân vật tự đi (hoặc nhảy) sang màn hình kề bên khi có nhiều màn hình. */
+  crossDisplays: boolean
 }
 
 /** Bản vá cài đặt: các object lồng nhau (bubble, pomodoro) được gộp từng trường. */

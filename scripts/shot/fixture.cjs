@@ -262,7 +262,8 @@ function createFixture(rootDir, tmpDir) {
       lastMorningGreeting: null,
       autoHideFullscreen: true,
       walkOnWindows: true,
-      autoClimb: true
+      autoClimb: true,
+      crossDisplays: true
     },
     reminders: [
       reminder('r1', 'Họp nhóm lúc 9 giờ sáng, nhớ mang laptop.', {
