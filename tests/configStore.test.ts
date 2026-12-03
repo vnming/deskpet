@@ -222,7 +222,7 @@ describe('ConfigStore', () => {
 
   it('lời nhắc: thêm, sửa lịch thì tính lại từ bây giờ, cập nhật trạng thái, xoá', () => {
     const store = new ConfigStore(new MemoryBackend())
-    const input = { text: 'Uống nước', enabled: true, repeat: 'daily' as const, date: '', time: '09:00', weekdays: [], sound: true, notify: true }
+    const input = { text: 'Uống nước', enabled: true, repeat: 'daily' as const, date: '', time: '09:00', weekdays: [], intervalMinutes: 30, sound: true, notify: true }
     const r = store.addReminder(input, 'r1', 1000)
     expect(r.createdAt).toBe(1000)
     store.setReminderRuntime('r1', { lastFiredAt: 5000 })

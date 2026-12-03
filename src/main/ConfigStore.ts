@@ -212,6 +212,7 @@ export class ConfigStore {
       current.date !== input.date ||
       current.time !== input.time ||
       current.weekdays.join() !== input.weekdays.join() ||
+      current.intervalMinutes !== input.intervalMinutes ||
       (!current.enabled && input.enabled)
     const parsed = parseReminder({
       ...current,

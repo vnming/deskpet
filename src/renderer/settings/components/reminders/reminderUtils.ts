@@ -33,9 +33,19 @@ export function formatDateTime(ms: number, now: number): string {
   return `${date.toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' })} ${time}`
 }
 
+/** "90 phút" → "1 giờ 30 phút". */
+export function formatMinutes(minutes: number): string {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return `${m} phút`
+  return m === 0 ? `${h} giờ` : `${h} giờ ${m} phút`
+}
+
 /** Mô tả kiểu lặp ngắn gọn để hiện trên thẻ. */
-export function describeRepeat(r: Pick<Reminder, 'repeat' | 'date' | 'weekdays'>): string {
+export function describeRepeat(r: Pick<Reminder, 'repeat' | 'date' | 'weekdays' | 'intervalMinutes'>): string {
   if (r.repeat === 'daily') return 'Hằng ngày'
+  if (r.repeat === 'hourly') return 'Hằng giờ'
+  if (r.repeat === 'interval') return `Mỗi ${formatMinutes(r.intervalMinutes)}`
   if (r.repeat === 'weekly') {
     return WEEKDAYS.filter((d) => r.weekdays.includes(d.value))
       .map((d) => d.short)
@@ -55,14 +65,22 @@ export function defaultInput(): ReminderInput {
     date: localDateKey(soon),
     time: `${String(soon.getHours()).padStart(2, '0')}:${String(soon.getMinutes()).padStart(2, '0')}`,
     weekdays: [1, 2, 3, 4, 5],
+    intervalMinutes: 30,
     sound: true,
     notify: true
   }
 }
 
 export function toInput(r: Reminder): ReminderInput {
-  const { text, enabled, repeat, date, time, weekdays, sound, notify } = r
-  return { text, enabled, repeat, date: date || localDateKey(new Date()), time, weekdays, sound, notify }
+  const { text, enabled, repeat, date, time, weekdays, intervalMinutes, sound, notify } = r
+  return { text, enabled, repeat, date: date || localDateKey(new Date()), time, weekdays, intervalMinutes, sound, notify }
+}
+
+/** Giờ hiển thị trên thẻ: lịch hằng giờ chỉ có phút. */
+export function describeTime(r: Pick<Reminder, 'repeat' | 'time'>): string {
+  if (r.repeat === 'hourly') return `phút :${r.time.slice(3, 5)}`
+  if (r.repeat === 'interval') return `từ ${r.time}`
+  return r.time
 }
 
 export function formatCountdown(ms: number): string {

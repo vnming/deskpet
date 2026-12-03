@@ -34,3 +34,14 @@
   gap: var(--space-2);
   flex-wrap: wrap;
 }
+
+.interval {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.intervalField {
+  width: 180px;
+}

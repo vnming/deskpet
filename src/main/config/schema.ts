@@ -9,6 +9,8 @@ import {
   BUBBLE_FONT_SIZE_MIN,
   DIALOGUE_MAX_LENGTH,
   DIALOGUE_MAX_LINES,
+  REMINDER_INTERVAL_MAX,
+  REMINDER_INTERVAL_MIN,
   THEME_ACCENTS,
   THEME_MODES,
   TYPING_SPEED_MAX,
@@ -198,13 +200,14 @@ const ReminderSchema = z.object({
   id: z.string().min(1),
   text: z.string().trim().min(1).max(300),
   enabled: z.boolean().catch(true),
-  repeat: z.enum(['once', 'daily', 'weekly']),
+  repeat: z.enum(['once', 'daily', 'weekly', 'hourly', 'interval']),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).catch(''),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   weekdays: z
     .array(z.number().int().min(0).max(6))
     .catch([])
     .transform((days) => [...new Set(days)].sort((a, b) => a - b)),
+  intervalMinutes: intInRange(REMINDER_INTERVAL_MIN, REMINDER_INTERVAL_MAX, 30),
   sound: z.boolean().catch(true),
   notify: z.boolean().catch(true),
   createdAt: z.number().catch(0),
@@ -246,7 +249,7 @@ export function parseReminder(raw: unknown): Reminder | null {
   const result = ReminderSchema.safeParse(raw)
   if (!result.success) return null
   const r = result.data
-  if (r.repeat === 'once' && !r.date) return null
+  if ((r.repeat === 'once' || r.repeat === 'interval') && !r.date) return null
   if (r.repeat === 'weekly' && r.weekdays.length === 0) return null
   return r
 }

@@ -2,7 +2,7 @@ import { Clock, Pencil, Play, Trash2, VolumeX } from 'lucide-react'
 import { nextDueAt } from '../../../../shared/schedule'
 import type { Reminder } from '../../../../shared/types'
 import { IconButton, Switch, Tag, cx } from '../ui'
-import { describeRepeat, formatDateTime } from './reminderUtils'
+import { describeRepeat, describeTime, formatDateTime } from './reminderUtils'
 import styles from './ReminderCard.module.css'
 
 interface Props {
@@ -39,7 +39,7 @@ export function ReminderCard({ reminder: r, now, onToggle, onTest, onEdit, onDel
         />
         <div className={styles.tags}>
           <Tag tone="primary">{describeRepeat(r)}</Tag>
-          <Tag icon={<Clock size={12} aria-hidden="true" />}>{r.time}</Tag>
+          <Tag icon={<Clock size={12} aria-hidden="true" />}>{describeTime(r)}</Tag>
           {snoozed && <Tag tone="warning">Hoãn</Tag>}
           {finished && <Tag tone="success">Xong</Tag>}
           {!r.sound && (

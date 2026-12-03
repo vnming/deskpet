@@ -61,6 +61,10 @@ export const CHAT_INTERVAL_OPTIONS = [0, 2, 5, 10, 15, 30, 60] as const
 export const DIALOGUE_MAX_LINES = 50
 export const DIALOGUE_MAX_LENGTH = 200
 
+/** Giới hạn khoảng lặp "mỗi N phút". */
+export const REMINDER_INTERVAL_MIN = 1
+export const REMINDER_INTERVAL_MAX = 1440
+
 /** Hoãn nhắc việc bao nhiêu phút khi bấm "Hoãn". */
 export const SNOOZE_MINUTES = 5
 

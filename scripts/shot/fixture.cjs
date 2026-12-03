@@ -227,6 +227,7 @@ function createFixture(rootDir, tmpDir) {
     date: '',
     time: '09:00',
     weekdays: [],
+    intervalMinutes: 30,
     sound: true,
     notify: true,
     createdAt: now,

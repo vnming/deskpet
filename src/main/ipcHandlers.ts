@@ -4,7 +4,7 @@
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { THEME_ACCENTS, THEME_MODES } from '../shared/constants'
+import { REMINDER_INTERVAL_MAX, REMINDER_INTERVAL_MIN, THEME_ACCENTS, THEME_MODES } from '../shared/constants'
 import { IPC, type AppInfo, type ImageEditResult, type InvokeChannel, type InvokeMap, type SendChannel, type SendMap } from '../shared/ipc'
 import type { AppSettings, CharacterProfile, LedgeStatus, SettingsPatch } from '../shared/types'
 import { ImportError, type CharacterImporter } from './CharacterImporter'
@@ -130,10 +130,11 @@ const ReminderInputReq = z
   .object({
     text: z.string().trim().min(1).max(300),
     enabled: z.boolean(),
-    repeat: z.enum(['once', 'daily', 'weekly']),
+    repeat: z.enum(['once', 'daily', 'weekly', 'hourly', 'interval']),
     date: z.string().max(10),
     time: z.string().max(5),
     weekdays: z.array(z.number().int().min(0).max(6)).max(7),
+    intervalMinutes: z.number().int().min(REMINDER_INTERVAL_MIN).max(REMINDER_INTERVAL_MAX),
     sound: z.boolean(),
     notify: z.boolean()
   })

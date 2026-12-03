@@ -18,6 +18,7 @@ function reminder(overrides: Partial<Reminder> = {}): Reminder {
     date: '',
     time: '09:00',
     weekdays: [],
+    intervalMinutes: 30,
     sound: true,
     notify: true,
     createdAt: at(2026, 12, 1, 8, 0),

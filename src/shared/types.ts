@@ -77,7 +77,8 @@ export interface PomodoroState {
   completedWork: number
 }
 
-export type ReminderRepeat = 'once' | 'daily' | 'weekly'
+/** hourly: mỗi giờ vào phút của `time`; interval: mỗi `intervalMinutes` phút kể từ `date` + `time`. */
+export type ReminderRepeat = 'once' | 'daily' | 'weekly' | 'hourly' | 'interval'
 
 export interface Reminder {
   id: string
@@ -85,12 +86,14 @@ export interface Reminder {
   text: string
   enabled: boolean
   repeat: ReminderRepeat
-  /** Ngày (YYYY-MM-DD, giờ địa phương), chỉ dùng cho `once`. */
+  /** Ngày (YYYY-MM-DD, giờ địa phương): ngày nhắc của `once`, ngày bắt đầu của `interval`. */
   date: string
   /** Giờ (HH:mm, giờ địa phương). */
   time: string
   /** Thứ trong tuần cho `weekly`: 0 = Chủ nhật … 6 = Thứ bảy. */
   weekdays: number[]
+  /** Khoảng lặp (phút) cho `interval`, 1–1440. */
+  intervalMinutes: number
   /** Phát âm thanh khi nhắc. */
   sound: boolean
   /** Hiện thông báo Windows khi nhắc. */
@@ -103,7 +106,10 @@ export interface Reminder {
 }
 
 /** Các trường của lời nhắc mà Settings được phép sửa. */
-export type ReminderInput = Pick<Reminder, 'text' | 'enabled' | 'repeat' | 'date' | 'time' | 'weekdays' | 'sound' | 'notify'>
+export type ReminderInput = Pick<
+  Reminder,
+  'text' | 'enabled' | 'repeat' | 'date' | 'time' | 'weekdays' | 'intervalMinutes' | 'sound' | 'notify'
+>
 
 export type ThemeMode = (typeof THEME_MODES)[number]
 export type ThemeAccent = (typeof THEME_ACCENTS)[number]
