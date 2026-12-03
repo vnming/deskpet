@@ -23,6 +23,7 @@ export interface IpcDeps {
   reminders: ReminderService
   applySettings(patch: SettingsPatch): AppSettings
   removeCharacter(id: string): Promise<void>
+  uninstall(): { ok: true } | { ok: false; error: string }
 }
 
 type Guard = (senderId: number) => boolean
@@ -190,6 +191,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   // ----- Settings -----
   handle(IPC.settingsGetConfig, fromSettings, () => store.get())
   handle(IPC.settingsGetAppInfo, fromSettings, () => deps.appInfo)
+  handle(IPC.settingsUninstall, fromSettings, () => deps.uninstall())
   handle(IPC.settingsGetLedgeStatus, fromSettings, () => deps.getLedgeStatus())
 
   handle(IPC.settingsImportCharacter, fromSettings, async () => {

@@ -23,3 +23,16 @@
   max-width: 56ch;
   color: var(--text-muted);
 }
+
+.note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.note code {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--text-sm);
+}

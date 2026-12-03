@@ -21,6 +21,7 @@ import { ReminderService } from './ReminderService'
 import { ScreenService } from './ScreenService'
 import { installNavigationGuards } from './security'
 import { SettingsWindow } from './SettingsWindow'
+import { Uninstaller } from './Uninstaller'
 import { TrayService } from './TrayService'
 
 const DEFAULT_CHARACTER_NAME = 'Mèo Cam'
@@ -46,6 +47,7 @@ async function bootstrap(): Promise<void> {
   const importer = new CharacterImporter(charactersRoot())
   const screens = new ScreenService()
   const autoStart = new AutoStart()
+  const uninstaller = new Uninstaller()
   const trayIcon = resourcePath('tray.png')
   nativeTheme.themeSource = store.get().settings.themeMode
   const settingsWindow = new SettingsWindow(trayIcon, () => store.get().settings.themeMode)
@@ -184,7 +186,8 @@ async function bootstrap(): Promise<void> {
     pets,
     settingsWindow,
     importer,
-    appInfo: { version: app.getVersion(), autoStartSupported: autoStart.supported },
+    appInfo: { version: app.getVersion(), autoStartSupported: autoStart.supported, uninstallSupported: uninstaller.supported },
+    uninstall: () => uninstaller.run(() => app.quit()),
     getLedgeStatus: () => {
       const windows = ledgeService?.currentWindows ?? []
       const info = pets.primaryLedgeInfo()

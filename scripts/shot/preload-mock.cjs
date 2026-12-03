@@ -37,6 +37,7 @@ const api = {
     return { ok: false, error: 'Bản chụp thử: đã ghi ' + file }
   },
   restoreOriginalImage: async () => ({ ok: false, error: 'mock' }),
+  uninstall: async () => ({ ok: false, error: 'mock' }),
   removeCharacter: async (id) => {
     config.characters = config.characters.filter((c) => c.id !== id)
     config.shownCharacterIds = config.shownCharacterIds.filter((s) => s !== id)

@@ -292,7 +292,7 @@ function createFixture(rootDir, tmpDir) {
 
   return {
     config,
-    appInfo: { version: '0.1.0', autoStartSupported: false },
+    appInfo: { version: '0.1.0', autoStartSupported: false, uninstallSupported: true },
     ledge: { enabled: true, windowCount: 4, usableCount: 2, maximizedCount: 1, neededHeadroom: 106 }
   }
 }

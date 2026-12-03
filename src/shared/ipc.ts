@@ -35,6 +35,7 @@ export const IPC = {
   settingsGetLedgeStatus: 'settings:get-ledge-status',
   settingsImportCharacter: 'settings:import-character',
   settingsImportCharacterPath: 'settings:import-character-path',
+  settingsUninstall: 'settings:uninstall',
   settingsSaveProcessedImage: 'settings:save-processed-image',
   settingsRestoreOriginalImage: 'settings:restore-original-image',
   settingsRemoveCharacter: 'settings:remove-character',
@@ -64,6 +65,8 @@ export interface InvokeMap {
   /** Lưu ảnh PNG đã bỏ nền (cùng kích thước ảnh gốc) làm ảnh đang dùng của nhân vật. */
   [IPC.settingsSaveProcessedImage]: { req: { id: string; png: Uint8Array }; res: ImageEditResult }
   [IPC.settingsRestoreOriginalImage]: { req: { id: string }; res: ImageEditResult }
+  /** Mở trình gỡ cài đặt rồi thoát app. */
+  [IPC.settingsUninstall]: { req: void; res: { ok: true } | { ok: false; error: string } }
   [IPC.settingsRemoveCharacter]: { req: { id: string }; res: void }
   /** Trả về false nếu đã đủ số nhân vật hiện tối đa. */
   [IPC.settingsSetShown]: { req: { id: string; shown: boolean }; res: boolean }
@@ -118,6 +121,8 @@ export interface AppInfo {
   version: string
   /** false khi chạy dev: auto-start không đăng ký thật với Windows. */
   autoStartSupported: boolean
+  /** true khi là bản đã cài bằng bộ cài (có trình gỡ cài đặt). */
+  uninstallSupported: boolean
 }
 
 export type ImportResult =

@@ -16,6 +16,7 @@ const api: SettingsApi = {
   },
   saveProcessedImage: (id, png) => invoke(IPC.settingsSaveProcessedImage, { id, png }),
   restoreOriginalImage: (id) => invoke(IPC.settingsRestoreOriginalImage, { id }),
+  uninstall: () => invoke(IPC.settingsUninstall),
   removeCharacter: (id) => invoke(IPC.settingsRemoveCharacter, { id }),
   setShown: (id, shown) => invoke(IPC.settingsSetShown, { id, shown }),
   makePrimary: (id) => invoke(IPC.settingsMakePrimary, { id }),
