@@ -374,6 +374,15 @@ export class PetBehavior {
       this._foot.y = world.minY
       this.effects.push({ type: 'moved' })
     }
+    const descending = this._state === 'fall' || (this._state === 'jump' && this.fallSpeed > 0)
+    if (descending && this._foot.y > world.floorY + FLOOR_EPSILON) {
+      // Lưới an toàn: đang rơi (hoặc nhảy xuống) mà đã quá sàn, vd. ở dải mép nối hai màn hình ngoài khoảng x của sàn,
+      // thì đáp xuống sàn ngay thay vì rơi mãi ra ngoài màn hình.
+      const [lo, hi] = this.floorRange(world)
+      this._foot.x = Math.min(hi, Math.max(lo, this._foot.x))
+      this.land({ id: FLOOR_ID, x1: lo, x2: hi, y: world.floorY, originX: world.minX }, now)
+      return
+    }
     if (this._state === 'fall' || this._state === 'jump') return
     if (this._foot.y > world.floorY + FLOOR_EPSILON) {
       // Vừa đi qua mép nối sang màn hình kề có sàn cao hơn hẳn (chân còn ở dải mép, ngoài [minX, maxX]): nhảy lên

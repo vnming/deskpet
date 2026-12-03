@@ -165,6 +165,11 @@ export function rectContains(rect: Rect, point: Point): boolean {
 
 /** Hai màn hình coi là kề nhau nếu mép cách nhau không quá chừng này (DIP, sai số làm tròn khi khác DPI). */
 const ADJACENT_TOLERANCE = 2
+/**
+ * Điểm sang màn hình kề luôn lùi vào trong nó ít nhất chừng này (DIP). Điểm nằm đúng trên đường nối thì cách đều
+ * hai màn hình, có thể vẫn bị tính là màn hình cũ (vd. nhân vật có điểm neo ở mép trái/phải ảnh).
+ */
+const EXIT_INSET = 8
 
 /**
  * Lối sang màn hình kề trái/phải của vùng làm việc `area`: màn hình có mép dọc chạm mép `area` và chồng lên nhau
@@ -185,9 +190,11 @@ export function exitsFor(
     const there = worldFor(profile, other, scale)
     const walk = here.floorY >= other.y && here.floorY <= other.y + other.height
     if (Math.abs(other.x - (area.x + area.width)) <= ADJACENT_TOLERANCE) {
-      if (!exits.right || there.floorY > exits.right.floorY) exits.right = { x: there.minX, floorY: there.floorY, walk }
+      const x = Math.max(there.minX, Math.min(there.maxX, other.x + EXIT_INSET))
+      if (!exits.right || there.floorY > exits.right.floorY) exits.right = { x, floorY: there.floorY, walk }
     } else if (Math.abs(other.x + other.width - area.x) <= ADJACENT_TOLERANCE) {
-      if (!exits.left || there.floorY > exits.left.floorY) exits.left = { x: there.maxX, floorY: there.floorY, walk }
+      const x = Math.min(there.maxX, Math.max(there.minX, other.x + other.width - EXIT_INSET))
+      if (!exits.left || there.floorY > exits.left.floorY) exits.left = { x, floorY: there.floorY, walk }
     }
   }
   return exits

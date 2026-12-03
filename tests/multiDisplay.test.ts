@@ -95,6 +95,45 @@ describe('đi giữa nhiều màn hình', () => {
     expect(b.foot.y).toBe(1400)
   })
 
+  it('bắt đầu ở dải mép nối sang màn hình phải nhảy tới: không rơi mãi, đáp xuống sàn màn hiện tại', () => {
+    const tallLeft: Rect = { x: 0, y: 0, width: 1920, height: 1400 }
+    const shortRight: Rect = { x: 1920, y: 0, width: 1920, height: 1040 }
+    const worldAt = twoScreens(tallLeft, shortRight)
+    const leftWorld = worldAt(0)
+    // Chân nằm giữa maxX của màn trái và mép nối: ngoài khoảng x của sàn.
+    const b = new PetBehavior({ foot: { x: 1900, y: 1400 } }, {}, 0, () => 0.99)
+    simulate(b, worldAt, 3000)
+    expect(b.foot.y).toBe(1400)
+    expect(b.foot.x).toBeLessThanOrEqual(leftWorld.maxX)
+    expect(b.state).not.toBe('fall')
+  })
+
+  it('bố cục thật: màn phụ cao bên trái, nhân vật neo mép trái ảnh: nhảy sang phải rồi đi về lại', () => {
+    // Điểm neo x = 0: điểm đáp cũ nằm đúng đường nối, từng khiến nhân vật rơi mãi.
+    const edgeProfile = { ...profile, naturalWidth: 180, naturalHeight: 320, scale: 0.77, anchor: { x: 0, y: 0.5 } }
+    const S: Rect = { x: -1920, y: 0, width: 1920, height: 1080 }
+    const P: Rect = { x: 0, y: 0, width: 1536, height: 816 }
+    const areas = [S, P]
+    const worldAt = (x: number): World => {
+      const area = x < 0 ? S : P
+      return { ...worldFor(edgeProfile, area), exits: exitsFor(edgeProfile, area, areas) }
+    }
+    const floorS = worldFor(edgeProfile, S).floorY
+    const floorP = worldFor(edgeProfile, P).floorY
+
+    const right = walker(-300, floorS)
+    simulate(right, worldAt, 9000)
+    expect(right.foot.x).toBeGreaterThan(0)
+    expect(right.foot.y).toBe(floorP)
+
+    let i = 0
+    const values = [0, 0.1, 0.1, 1] // hướng trái
+    const left = new PetBehavior({ foot: { x: 100, y: floorP } }, { walkSpeed: 200, walkMaxDistance: 600 }, 0, () => values[i++] ?? 0.99)
+    simulate(left, worldAt, 9000)
+    expect(left.foot.x).toBeLessThan(0)
+    expect(left.foot.y).toBe(floorS)
+  })
+
   it('tắt "Đi sang màn hình khác": dừng ở mép màn hình đang đứng', () => {
     const worldAt = twoScreens(A, B, false)
     const b = walker(1700, 1040)
