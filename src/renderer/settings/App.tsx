@@ -22,11 +22,11 @@ export function App(): React.JSX.Element {
 
   return (
     <div className="layout">
-      <aside className="sidebar">
-        <header className="brand">
+      <header className="sidebar">
+        <div className="brand">
           <h1>DeskPet</h1>
           {appInfo && <span className="version">v{appInfo.version}</span>}
-        </header>
+        </div>
         <nav className="nav" aria-label="Mục cài đặt">
           {PAGES.map((p) => (
             <button
@@ -41,7 +41,7 @@ export function App(): React.JSX.Element {
             </button>
           ))}
         </nav>
-      </aside>
+      </header>
 
       <main className="content">
         {page === 'characters' && <CharactersPage config={config} />}

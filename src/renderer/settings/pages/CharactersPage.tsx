@@ -51,25 +51,27 @@ export function CharactersPage({ config }: { config: AppConfig }): React.JSX.Ele
             importing={importing}
           />
         </section>
-        {selected ? (
-          <CharacterDetail
-            key={selected.id}
-            character={selected}
-            isShown={config.shownCharacterIds.includes(selected.id)}
-            isPrimary={config.shownCharacterIds[0] === selected.id}
-            canShowMore={config.shownCharacterIds.length < MAX_SHOWN_CHARACTERS}
-            petVisible={config.settings.petVisible}
-            onError={setError}
-          />
-        ) : (
-          <section className="card empty">
-            <h3>Chưa có nhân vật</h3>
-            <p>Import một ảnh có nền trong suốt để bắt đầu.</p>
-            <button type="button" className="button primary" onClick={() => void handleImport()} disabled={importing}>
-              Import ảnh…
-            </button>
-          </section>
-        )}
+        <div>
+          {selected ? (
+            <CharacterDetail
+              key={selected.id}
+              character={selected}
+              isShown={config.shownCharacterIds.includes(selected.id)}
+              isPrimary={config.shownCharacterIds[0] === selected.id}
+              canShowMore={config.shownCharacterIds.length < MAX_SHOWN_CHARACTERS}
+              petVisible={config.settings.petVisible}
+              onError={setError}
+            />
+          ) : (
+            <section className="card empty">
+              <h3>Chưa có nhân vật</h3>
+              <p>Import một ảnh có nền trong suốt để bắt đầu.</p>
+              <button type="button" className="button primary" onClick={() => void handleImport()} disabled={importing}>
+                Import ảnh…
+              </button>
+            </section>
+          )}
+        </div>
       </div>
     </>
   )

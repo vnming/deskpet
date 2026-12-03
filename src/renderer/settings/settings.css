@@ -1,23 +1,26 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@300;400;500;600;700&family=Varela+Round&display=swap');
+
 :root {
-  --bg: #f6f4f1;
-  --surface: #ffffff;
-  --surface-2: #f0ede8;
-  --border: #e3ded6;
-  --text: #24201c;
-  --text-muted: #6f675e;
-  --accent: #d9661f;
-  --accent-strong: #b8520f;
-  --accent-soft: #fbe9dc;
-  --danger: #b3261e;
-  --danger-soft: #fbe5e3;
-  --focus: #2f6fdb;
-  --checker-a: #ffffff;
-  --checker-b: #ece8e2;
-  --radius: 10px;
-  --radius-sm: 6px;
+  --bg: #FFF7ED;
+  --surface: #FFFFFF;
+  --surface-2: #FFEEDD;
+  --border: #FED7AA;
+  --text: #7C2D12;
+  --text-muted: #9A5234;
+  --accent: #F97316;
+  --accent-strong: #EA580C;
+  --accent-soft: #FFEDD5;
+  --accent-blue: #2563EB;
+  --danger: #DC2626;
+  --danger-soft: #FEE2E2;
+  --focus: #2563EB;
+  --checker-a: #FFFFFF;
+  --checker-b: #FFE4CC;
+  --radius: 20px;
+  --radius-sm: 12px;
 
   color-scheme: light dark;
-  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font-family: 'Nunito Sans', system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.5;
   color: var(--text);
@@ -26,20 +29,21 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1c1a18;
-    --surface: #262320;
-    --surface-2: #302c28;
-    --border: #3b3632;
-    --text: #f1ece6;
-    --text-muted: #a99f94;
-    --accent: #f08a45;
-    --accent-strong: #ffa366;
-    --accent-soft: #3d2a1c;
-    --danger: #ff8a80;
-    --danger-soft: #3d2220;
-    --focus: #7aa7ff;
-    --checker-a: #2b2825;
-    --checker-b: #34302c;
+    --bg: #1F1109;
+    --surface: #2D1B0F;
+    --surface-2: #3D2817;
+    --border: #5C3D27;
+    --text: #FFD7B5;
+    --text-muted: #FFBC94;
+    --accent: #FB923C;
+    --accent-strong: #FDBA74;
+    --accent-soft: #3D2817;
+    --accent-blue: #3B82F6;
+    --danger: #FF8080;
+    --danger-soft: #3D2220;
+    --focus: #3B82F6;
+    --checker-a: #2D1B0F;
+    --checker-b: #3D2817;
   }
 }
 
@@ -52,18 +56,24 @@ body {
 }
 
 h1,
-h2 {
+h2,
+h3 {
   margin: 0;
   font-weight: 600;
   letter-spacing: -0.01em;
+  font-family: 'Varela Round', system-ui, sans-serif;
 }
 
 h1 {
-  font-size: 18px;
+  font-size: 20px;
 }
 
 h2 {
-  font-size: 15px;
+  font-size: 18px;
+}
+
+h3 {
+  font-size: 16px;
 }
 
 .muted {
@@ -79,28 +89,73 @@ h2 {
 /* ---------- Bố cục ---------- */
 .layout {
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-rows: auto auto 1fr;
   height: 100vh;
 }
 
 .sidebar {
   display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border-right: 1px solid var(--border);
-  background: var(--surface-2);
+  flex-direction: row;
+  align-items: center;
+  padding: 16px 24px;
+  border-bottom: 2px solid var(--border);
+  background: var(--surface);
 }
 
 .brand {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 18px 16px 12px;
+  margin-right: auto;
 }
 
 .version {
   color: var(--text-muted);
   font-size: 12px;
+}
+
+.nav {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-item {
+  padding: 8px 16px;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 200ms ease;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.nav-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.nav-item.selected {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-bottom: 3px solid var(--accent);
+}
+
+.nav-label {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.nav-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
 }
 
 .content {
@@ -113,12 +168,33 @@ h2 {
 
 .card {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 2px solid var(--border);
   border-radius: var(--radius);
   padding: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transition: box-shadow 200ms ease;
+}
+
+.card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
 
 /* ---------- Danh sách nhân vật ---------- */
+.characters-page {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 16px;
+  min-height: 0;
+}
+
+.list-card {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+}
+
 .character-list {
   display: flex;
   flex-direction: column;
@@ -130,14 +206,16 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 16px 8px;
+  padding: 0 0 12px;
+  margin-bottom: 8px;
+  border-bottom: 2px solid var(--border);
 }
 
 .list-header h3 {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  margin: 0;
 }
 
 .character-list ul {
@@ -150,26 +228,29 @@ h2 {
 .character-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  padding: 8px;
-  border: 1px solid transparent;
+  padding: 10px 12px;
+  border: 2px solid transparent;
   border-radius: var(--radius-sm);
-  background: none;
+  background: var(--surface-2);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: all 200ms ease;
 }
 
 .character-item:hover {
-  background: var(--surface);
+  background: var(--accent-soft);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
 }
 
 .character-item.selected {
-  background: var(--surface);
-  border-color: var(--border);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
 }
 
 .thumb {
@@ -180,6 +261,7 @@ h2 {
   height: 44px;
   border-radius: var(--radius-sm);
   overflow: hidden;
+  border: 2px solid var(--border);
 }
 
 .thumb img {
@@ -254,9 +336,11 @@ h2 {
   justify-content: center;
   flex: none;
   padding-bottom: 16px;
-  border: 1px solid var(--border);
+  border: 2px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .detail-preview img {
@@ -290,6 +374,7 @@ h2 {
 .detail-heading h3 {
   font-size: 18px;
   overflow-wrap: anywhere;
+  color: var(--accent);
 }
 
 .field {
@@ -316,15 +401,26 @@ h2 {
   font-variant-numeric: tabular-nums;
 }
 
-input[type='text'] {
+input[type='text'],
+input[type='number'],
+textarea {
   width: 100%;
   max-width: 320px;
-  padding: 7px 10px;
-  border: 1px solid var(--border);
+  padding: 10px 12px;
+  border: 2px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: inherit;
   font: inherit;
+  transition: all 200ms ease;
+}
+
+input[type='text']:focus,
+input[type='number']:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.1);
 }
 
 .slider-row {
@@ -337,6 +433,7 @@ input[type='text'] {
 input[type='range'] {
   flex: 1;
   accent-color: var(--accent);
+  cursor: pointer;
 }
 
 input[type='range'].full-width {
@@ -345,12 +442,24 @@ input[type='range'].full-width {
 
 select {
   min-width: 260px;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
+  padding: 8px 12px;
+  border: 2px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: inherit;
   font: inherit;
+  cursor: pointer;
+  transition: all 200ms ease;
+}
+
+select:hover {
+  border-color: var(--accent);
+}
+
+select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.1);
 }
 
 .preset-group {
@@ -377,32 +486,42 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 14px;
-  border: 1px solid var(--border);
+  padding: 8px 16px;
+  border: 2px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: inherit;
   font: inherit;
   font-weight: 500;
   cursor: pointer;
+  transition: all 200ms ease;
 }
 
 .button:hover:not(:disabled) {
-  border-color: var(--text-muted);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
 }
 
 .button:disabled {
-  opacity: 0.55;
+  opacity: 0.6;
   cursor: default;
 }
 
 .button.small {
-  padding: 3px 10px;
+  padding: 6px 12px;
   font-size: 12.5px;
 }
 
 .button.ghost {
   background: transparent;
+  border-color: transparent;
+}
+
+.button.ghost:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
 .button.pressed {
@@ -415,6 +534,13 @@ select {
   border-color: var(--accent);
   background: var(--accent);
   color: #fff;
+}
+
+.button.primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 12px rgba(249, 115, 22, 0.3);
 }
 
 .button.primary:hover:not(:disabled) {
@@ -498,12 +624,13 @@ select {
 .switch {
   position: relative;
   flex: none;
-  width: 36px;
-  height: 20px;
+  width: 44px;
+  height: 24px;
   margin-top: 1px;
   border-radius: 999px;
   background: var(--border);
-  transition: background-color 150ms ease;
+  transition: background-color 200ms ease;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
 .switch::after {
@@ -511,12 +638,12 @@ select {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
-  transition: transform 150ms ease;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .switch-row input:checked + .switch {
@@ -524,7 +651,12 @@ select {
 }
 
 .switch-row input:checked + .switch::after {
-  transform: translateX(16px);
+  transform: translateX(20px);
+}
+
+.switch-row input:disabled + .switch {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .switch-row input:focus-visible + .switch {
@@ -550,69 +682,27 @@ select {
   }
 }
 
-/* ===================== Phase 3: điều hướng & các trang ===================== */
-h3 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-
 .small {
-  font-size: 12px;
-}
-
-.nav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 4px 8px;
-}
-
-.nav-item {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 8px 12px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.nav-item:hover {
-  background: var(--surface);
-}
-
-.nav-item.selected {
-  background: var(--surface);
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
-.nav-label {
-  font-weight: 500;
-}
-
-.nav-hint {
-  color: var(--text-muted);
   font-size: 12px;
 }
 
 .page-header {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
+  padding: 0;
 }
 
 .page-header h2 {
-  font-size: 20px;
+  font-size: 24px;
+  color: var(--accent);
 }
 
 .page-header p {
   margin: 0;
   max-width: 70ch;
+  color: var(--text-muted);
+  font-size: 14px;
 }
 
 .card-header {
@@ -651,21 +741,6 @@ h3 {
   color: var(--accent-strong);
 }
 
-/* ---------- Trang nhân vật ---------- */
-.characters-page {
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: 16px;
-  align-items: start;
-}
-
-.list-card {
-  padding: 12px 0 4px;
-}
-
-.list-card .character-list ul {
-  padding-bottom: 8px;
-}
 
 @media (max-width: 960px) {
   .characters-page {
