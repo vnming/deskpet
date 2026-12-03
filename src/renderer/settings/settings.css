@@ -643,7 +643,7 @@ select:focus {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-  transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 200ms cubic-bezier(0.165, 0.84, 0.44, 1);
 }
 
 .switch-row input:checked + .switch {
