@@ -128,6 +128,11 @@ export class PetManager {
     for (const pet of this.pets.values()) pet.setLedges(ledges)
   }
 
+  /** Nhân vật chính đang nhìn thấy (để Settings giải thích tính năng đứng trên cửa sổ). */
+  primaryLedgeInfo(): { usable: number; neededHeadroom: number } | null {
+    return this.primaryPet()?.ledgeInfo() ?? null
+  }
+
   anyPetOnLedge(): boolean {
     for (const pet of this.pets.values()) if (pet.standingOnLedge) return true
     return false

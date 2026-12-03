@@ -19,7 +19,7 @@ import type {
 } from '../shared/types'
 import { PetBehavior, type BehaviorEffect, type Surface, type World } from './behavior/PetBehavior'
 import { ledgesForWorld } from './ledges'
-import { boundsForFoot, defaultFoot, placeBubble, worldFor, type Rect, type Size } from './petLayout'
+import { HEADROOM_CLIP, boundsForFoot, defaultFoot, placeBubble, worldFor, type Rect, type Size } from './petLayout'
 import { loadRendererPage, preloadPath } from './paths'
 import type { ScreenService } from './ScreenService'
 
@@ -498,6 +498,13 @@ export class PetWindow {
   setLedges(ledges: Surface[]): void {
     this.ledges = ledges
     if (this.behavior.standingOnLedge || this.behavior.state === 'fall') this.kick()
+  }
+
+  /** Số gờ nhân vật này đứng được ngay lúc này (trên màn hình của nó), và chiều cao trống cần có phía trên. */
+  ledgeInfo(): { usable: number; neededHeadroom: number } {
+    const world = this.world()
+    const sprite = this.spriteRect()
+    return { usable: world.surfaces?.length ?? 0, neededHeadroom: Math.round(sprite.height * (1 - HEADROOM_CLIP)) }
   }
 
   get standingOnLedge(): boolean {

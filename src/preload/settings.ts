@@ -7,6 +7,7 @@ import { invoke, send, subscribe } from './typedIpc'
 const api: SettingsApi = {
   getConfig: () => invoke(IPC.settingsGetConfig),
   getAppInfo: () => invoke(IPC.settingsGetAppInfo),
+  getLedgeStatus: () => invoke(IPC.settingsGetLedgeStatus),
   importCharacter: () => invoke(IPC.settingsImportCharacter),
   removeCharacter: (id) => invoke(IPC.settingsRemoveCharacter, { id }),
   setShown: (id, shown) => invoke(IPC.settingsSetShown, { id, shown }),

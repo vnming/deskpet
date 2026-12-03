@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PetBehavior, type Surface, type World } from '../src/main/behavior/PetBehavior'
 import { computeLedges, ledgesForWorld } from '../src/main/ledges'
+import { worldFor } from '../src/main/petLayout'
 
 const box = (id: string, x: number, y: number, width: number, height: number) => ({ id, x, y, width, height })
 
@@ -104,5 +105,21 @@ describe('PetBehavior trên gờ cửa sổ', () => {
     run(hop, withLedge(), 16, 2500 + 3000)
     expect(hop.foot.y).toBe(816)
     expect(hop.foot.x).toBeGreaterThan(700)
+  })
+})
+
+describe('chỗ trống phía trên cửa sổ', () => {
+  const workArea = { x: 0, y: 0, width: 1536, height: 816 }
+  const profile = { naturalWidth: 192, naturalHeight: 192, scale: 1, flipped: false, anchor: { x: 0.5, y: 1 } }
+
+  it('cửa sổ phóng to (mép trên ở y=0) không có chỗ đứng', () => {
+    const world = worldFor(profile, workArea)
+    expect(ledgesForWorld(computeLedges([box('max', 0, 0, 1536, 816)]), world)).toEqual([])
+  })
+
+  it('cửa sổ cách đỉnh ≥ 55% chiều cao nhân vật thì đứng được (bị cắt phần đầu), thấp hơn thì không', () => {
+    const world = worldFor(profile, workArea) // minY ≈ 105,6
+    expect(ledgesForWorld(computeLedges([box('a', 100, 120, 600, 500)]), world)).toHaveLength(1)
+    expect(ledgesForWorld(computeLedges([box('b', 100, 90, 600, 500)]), world)).toEqual([])
   })
 })

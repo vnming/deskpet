@@ -50,7 +50,10 @@ describe('petLayout', () => {
 
 describe('worldFor', () => {
   it('sàn là mép dưới workArea, biên trái/phải giữ cả cửa sổ trong màn hình', () => {
-    expect(worldFor(base, workArea)).toEqual({ minX: 100, maxX: 1820, floorY: 1040, minY: 100 })
+    // minY cho phép lòi 45% chiều cao ra ngoài mép trên: 100 × 0,55 = 55.
+    const w = worldFor(base, workArea)
+    expect(w).toMatchObject({ minX: 100, maxX: 1820, floorY: 1040 })
+    expect(w.minY).toBeCloseTo(55)
   })
 
   it('điểm neo không nằm ở chân thì sàn dịch lên tương ứng', () => {

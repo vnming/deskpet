@@ -123,7 +123,7 @@ export interface AppSettings {
   lastMorningGreeting: string | null
   /** Tự ẩn nhân vật trên màn hình đang có ứng dụng toàn màn hình (game, video). */
   autoHideFullscreen: boolean
-  /** Cho nhân vật đứng/đi trên mép trên của cửa sổ khác (thử nghiệm). */
+  /** Cho nhân vật đứng/đi trên mép trên của cửa sổ khác. */
   walkOnWindows: boolean
 }
 
@@ -151,6 +151,19 @@ export type CharacterPatch = Partial<Pick<CharacterProfile, 'name' | 'scale' | '
 }
 
 /** Trạng thái hành vi mà renderer dùng để chọn hiệu ứng. */
+/** Tình trạng tính năng đứng trên cửa sổ khác, để Settings giải thích vì sao đứng được hay không. */
+export interface LedgeStatus {
+  enabled: boolean
+  /** Số cửa sổ ứng dụng đang hiện trên màn hình (đã lọc cửa sổ ẩn/desktop ảo khác). */
+  windowCount: number
+  /** Số gờ nhân vật chính đứng được trên màn hình của nó. */
+  usableCount: number
+  /** Số cửa sổ đang phóng to (mép trên sát đỉnh màn hình nên không có chỗ đứng). */
+  maximizedCount: number
+  /** Cần ít nhất bấy nhiêu DIP trống phía trên mép cửa sổ cho nhân vật chính. null = không có nhân vật. */
+  neededHeadroom: number | null
+}
+
 export type PetVisualState = 'idle' | 'walk' | 'talk' | 'drag' | 'fall' | 'sleep'
 
 /** Dữ liệu cửa sổ pet cần để vẽ. */

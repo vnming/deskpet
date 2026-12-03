@@ -5,7 +5,7 @@ import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { IPC, type AppInfo, type InvokeChannel, type InvokeMap, type SendChannel, type SendMap } from '../shared/ipc'
-import type { AppSettings, SettingsPatch } from '../shared/types'
+import type { AppSettings, LedgeStatus, SettingsPatch } from '../shared/types'
 import type { CharacterImporter } from './CharacterImporter'
 import type { ConfigStore } from './ConfigStore'
 import type { PetManager } from './PetManager'
@@ -18,6 +18,7 @@ export interface IpcDeps {
   settingsWindow: SettingsWindow
   importer: CharacterImporter
   appInfo: AppInfo
+  getLedgeStatus(): LedgeStatus
   reminders: ReminderService
   applySettings(patch: SettingsPatch): AppSettings
   removeCharacter(id: string): Promise<void>
@@ -179,6 +180,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   // ----- Settings -----
   handle(IPC.settingsGetConfig, fromSettings, () => store.get())
   handle(IPC.settingsGetAppInfo, fromSettings, () => deps.appInfo)
+  handle(IPC.settingsGetLedgeStatus, fromSettings, () => deps.getLedgeStatus())
 
   handle(IPC.settingsImportCharacter, fromSettings, async () => {
     const result = await importer.pickAndImport(settingsWindow.window)

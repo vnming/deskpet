@@ -184,6 +184,18 @@ async function bootstrap(): Promise<void> {
     settingsWindow,
     importer,
     appInfo: { version: app.getVersion(), autoStartSupported: autoStart.supported },
+    getLedgeStatus: () => {
+      const windows = ledgeService?.currentWindows ?? []
+      const info = pets.primaryLedgeInfo()
+      return {
+        enabled: store.get().settings.walkOnWindows && ledgeService !== null,
+        windowCount: windows.length,
+        usableCount: info?.usable ?? 0,
+        // Phóng to = mép trên sát đỉnh màn hình (trong 2 px của workArea).
+        maximizedCount: windows.filter((w) => screens.isNearWorkAreaTop(w)).length,
+        neededHeadroom: info?.neededHeadroom ?? null
+      }
+    },
     reminders,
     applySettings,
     removeCharacter

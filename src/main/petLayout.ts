@@ -85,6 +85,12 @@ export function clampFoot(profile: LayoutProfile, foot: Point, workArea: Rect, s
  * Vùng điểm chân được phép di chuyển trong một workArea:
  * cả cửa sổ nằm trong workArea, sàn là mép dưới workArea (mặt taskbar khi taskbar ở dưới).
  */
+/**
+ * Tỉ lệ chiều cao nhân vật được phép lòi ra ngoài mép trên màn hình. Cho phép một phần để nhân vật vẫn đứng
+ * được trên cửa sổ có mép trên không quá sát đỉnh màn hình (cần chỗ trống ≥ (1 − HEADROOM_CLIP) × chiều cao).
+ */
+export const HEADROOM_CLIP = 0.45
+
 export function worldFor(profile: LayoutProfile, workArea: Rect, scale = profile.scale): World {
   const size = spriteSize(profile, scale)
   const anchor = effectiveAnchor(profile)
@@ -95,7 +101,7 @@ export function worldFor(profile: LayoutProfile, workArea: Rect, scale = profile
     // Nhân vật rộng hơn màn hình: cho đứng yên ở mép trái.
     maxX: Math.max(minX, maxX),
     floorY: workArea.y + workArea.height - (1 - anchor.y) * size.height,
-    minY: workArea.y + anchor.y * size.height
+    minY: workArea.y + anchor.y * size.height * (1 - HEADROOM_CLIP)
   }
 }
 

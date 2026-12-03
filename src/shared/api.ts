@@ -6,6 +6,7 @@ import type {
   BubbleCloseReason,
   CharacterPatch,
   CharacterProfile,
+  LedgeStatus,
   PetLayout,
   PetViewModel,
   Reminder,
@@ -32,6 +33,7 @@ export interface PetApi {
 export interface SettingsApi {
   getConfig(): Promise<AppConfig>
   getAppInfo(): Promise<AppInfo>
+  getLedgeStatus(): Promise<LedgeStatus>
   importCharacter(): Promise<ImportResult>
   removeCharacter(id: string): Promise<void>
   setShown(id: string, shown: boolean): Promise<boolean>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { SLEEP_AFTER_OPTIONS, WALK_SPEED_MAX, WALK_SPEED_MIN } from '../../../shared/constants'
+import { LedgeStatusHint } from './LedgeStatusHint'
 import type { AppSettings } from '../../../shared/types'
 
 const COMMIT_DELAY_MS = 300
@@ -65,15 +66,14 @@ export function BehaviorSettings({ settings }: Props): React.JSX.Element {
         />
         <span className="switch" aria-hidden="true" />
         <span className="switch-text">
-          <span>
-            Đứng trên cửa sổ khác <span className="badge subtle">Thử nghiệm</span>
-          </span>
+          <span>Đứng trên cửa sổ khác</span>
           <span className="muted">
             Thả nhân vật lên mép trên một cửa sổ để nó đứng và đi trên đó; kéo cửa sổ thì nhân vật đi theo, đóng
             cửa sổ thì nhân vật rơi xuống.
           </span>
         </span>
       </label>
+      <LedgeStatusHint enabled={settings.walkOnWindows} />
 
       <div className="field">
         <div className="field-label">

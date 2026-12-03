@@ -47,6 +47,12 @@ export class ScreenService {
     return screen.getDisplayNearestPoint(roundPoint(center)).id
   }
 
+  /** Mép trên của hình chữ nhật (DIP) có nằm sát đỉnh vùng làm việc của màn hình chứa nó không (cửa sổ phóng to). */
+  isNearWorkAreaTop(rect: Rect, tolerance = 12): boolean {
+    const area = this.getWorkAreaNear({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 })
+    return rect.y <= area.y + tolerance
+  }
+
   /** Đổi hình chữ nhật vật lý (Win32) sang DIP theo màn hình chứa nó. */
   physicalToDipRect(rect: Rect): Rect {
     return screen.screenToDipRect(null, rect)

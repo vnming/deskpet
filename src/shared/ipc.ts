@@ -7,6 +7,7 @@ import type {
   CharacterPatch,
   CharacterProfile,
   DialogueGroup,
+  LedgeStatus,
   PetLayout,
   PetViewModel,
   Reminder,
@@ -31,6 +32,7 @@ export const IPC = {
   // settings -> main
   settingsGetConfig: 'settings:get-config',
   settingsGetAppInfo: 'settings:get-app-info',
+  settingsGetLedgeStatus: 'settings:get-ledge-status',
   settingsImportCharacter: 'settings:import-character',
   settingsRemoveCharacter: 'settings:remove-character',
   settingsSetShown: 'settings:set-shown',
@@ -52,6 +54,7 @@ export interface InvokeMap {
   [IPC.petGetView]: { req: void; res: PetViewModel | null }
   [IPC.settingsGetConfig]: { req: void; res: AppConfig }
   [IPC.settingsGetAppInfo]: { req: void; res: AppInfo }
+  [IPC.settingsGetLedgeStatus]: { req: void; res: LedgeStatus }
   [IPC.settingsImportCharacter]: { req: void; res: ImportResult }
   [IPC.settingsRemoveCharacter]: { req: { id: string }; res: void }
   /** Trả về false nếu đã đủ số nhân vật hiện tối đa. */

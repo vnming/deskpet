@@ -73,7 +73,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   doNotDisturbUntil: null,
   lastMorningGreeting: null,
   autoHideFullscreen: true,
-  walkOnWindows: false
+  walkOnWindows: true
 }
 
 const unit = z.number().min(0).max(1)

@@ -12,6 +12,7 @@ export class LedgeService {
   private timer: NodeJS.Timeout | null = null
   private enabled = false
   private lastKey = ''
+  private windows: WindowBox[] = []
 
   constructor(
     private readonly win32: Win32,
@@ -30,8 +31,14 @@ export class LedgeService {
     } else {
       if (this.timer) clearTimeout(this.timer)
       this.timer = null
+      this.windows = []
       this.publish([])
     }
+  }
+
+  /** Các cửa sổ ứng dụng đang hiện (DIP), theo z-order; rỗng nếu tính năng tắt. */
+  get currentWindows(): readonly WindowBox[] {
+    return this.enabled ? this.windows : []
   }
 
   stop(): void {
@@ -43,6 +50,7 @@ export class LedgeService {
     if (!this.enabled) return
     try {
       const boxes: WindowBox[] = this.win32.topLevelWindows().map((w) => ({ id: w.id, ...this.toDip(w.rect) }))
+      this.windows = boxes
       this.publish(computeLedges(boxes))
     } catch (err) {
       console.warn('[ledges] Không đọc được danh sách cửa sổ:', err)
