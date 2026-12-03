@@ -34,8 +34,7 @@ export class SettingsWindow {
       minWidth: 720,
       minHeight: 520,
       show: false,
-      // Thanh tiêu đề tự vẽ trong renderer (bo tròn, theo theme); nút phóng to bị bỏ chủ ý.
-      frame: false,
+      // Dùng thanh tiêu đề của Windows (màu sáng/tối theo nativeTheme.themeSource); không cho phóng to.
       maximizable: false,
       title: 'DeskPet – Cài đặt',
       icon: this.iconPath,

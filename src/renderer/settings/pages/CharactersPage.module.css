@@ -2,8 +2,9 @@
 .layout {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
   gap: var(--space-4);
-  align-items: start;
   transition: grid-template-columns var(--duration-base) var(--ease);
 }
 
@@ -13,18 +14,23 @@
 }
 
 .column {
+  display: flex;
   min-width: 0;
+  min-height: 0;
 }
 
 .listCard {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   gap: var(--space-3);
   padding: var(--space-4);
 }
 
-/* Danh sách cuộn riêng khi có nhiều nhân vật. */
+/* Danh sách cuộn riêng, chiếm phần cao còn lại của cột. */
 .scroll {
-  max-height: 264px;
-  min-height: 120px;
+  flex: 1;
+  min-height: 0;
   margin: calc(-1 * var(--space-1));
   padding: var(--space-1);
   overflow-y: auto;

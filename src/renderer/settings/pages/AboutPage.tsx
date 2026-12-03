@@ -1,4 +1,4 @@
-import { Heart, ShieldCheck } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
 import type { AppInfo } from '../../../shared/ipc'
 import { Page } from '../components/layout/Page'
 import { Card, ChibiFace, Tag } from '../components/ui'
@@ -26,10 +26,6 @@ export function AboutPage({ appInfo }: { appInfo: AppInfo | null }): React.JSX.E
           DeskPet chạy hoàn toàn trên máy bạn. Không có mạng, không có telemetry: ảnh nhân vật, lời thoại và lịch nhắc
           chỉ nằm trong thư mục dữ liệu của ứng dụng.
         </p>
-      </Card>
-
-      <Card title="Làm bằng" icon={<Heart size={20} />}>
-        <p>Electron, React và TypeScript. Font Nunito, icon Lucide, đều được đóng gói sẵn trong ứng dụng.</p>
       </Card>
     </Page>
   )

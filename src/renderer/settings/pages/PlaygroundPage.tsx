@@ -22,6 +22,7 @@ import {
   useToast,
   type TabItem
 } from '../components/ui'
+import { ACCENT_LABELS } from '../theme/labels'
 import styles from './PlaygroundPage.module.css'
 
 const DEMO_TABS: TabItem<'a' | 'b' | 'c'>[] = [
@@ -107,7 +108,7 @@ export function PlaygroundPage(): React.JSX.Element {
       <Select label="Màu chủ đạo của mẫu" value={accent} onChange={(e) => setAccent(e.currentTarget.value as ThemeAccent)}>
         {THEME_ACCENTS.map((a) => (
           <option key={a} value={a}>
-            {a}
+            {ACCENT_LABELS[a]}
           </option>
         ))}
       </Select>

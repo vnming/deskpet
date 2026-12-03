@@ -248,16 +248,6 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   })
 
   on(
-    IPC.settingsWindowControl,
-    fromSettings,
-    ({ action }) => {
-      if (action === 'minimize') settingsWindow.window?.minimize()
-      else settingsWindow.window?.close()
-    },
-    z.object({ action: z.enum(['minimize', 'close']) })
-  )
-
-  on(
     IPC.settingsPreviewScale,
     fromSettings,
     ({ id, scale }) => pets.previewScale(id, scale),

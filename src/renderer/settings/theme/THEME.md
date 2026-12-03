@@ -13,7 +13,7 @@ src/renderer/settings/
     theme.ts     applyTheme() + useTheme(): đặt data-theme / data-accent lên <html>
   components/ui/ Button, IconButton, Card, TextInput, TextArea, Select, Slider, Switch,
                  Tabs, Tag, Toast, EmptyState, Modal (+ ConfirmDialog), ChibiFace
-  components/layout/  Page, TitleBar
+  components/layout/  Page
   pages/PlaygroundPage.tsx  chỉ có ở bản dev: mọi component ở cả sáng/tối
 ```
 
@@ -67,7 +67,7 @@ Mở `tokens.css`, tìm khối preset muốn đổi, ví dụ:
 
 ```css
 [data-theme='light'][data-accent='pink'],
-[data-theme='light'] [data-accent='pink'] {
+[data-theme='light'] :where([data-accent='pink']) {
   --primary: #d2336f;      /* màu chính */
   --primary-ink: #a81f55;  /* bản đậm hơn dùng cho chữ */
   ...
@@ -84,8 +84,8 @@ và tham số trong `applyTheme('system', 'pink')` ở `main.tsx`.
 
 1. Thêm id vào `THEME_ACCENTS` (`src/shared/constants.ts`).
 2. Thêm hai khối (sáng và tối) trong `tokens.css`, mỗi khối đủ 4 token `--primary*`, theo đúng mẫu selector kép ở trên
-   (selector thứ hai cho phép ô mẫu màu `data-accent` hiển thị đúng màu).
-3. Thêm nhãn trong `AppearancePage.tsx` (`ACCENT_LABELS`).
+   (selector thứ hai, bọc trong `:where()`, cho phép ô mẫu màu `data-accent` hiển thị đúng màu).
+3. Thêm nhãn trong `theme/labels.ts` (`ACCENT_LABELS`).
 4. `npm test`: test tự phủ preset mới.
 
 ## Thêm theme mới (ngoài sáng/tối)

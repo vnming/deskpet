@@ -3,7 +3,8 @@
  * Component KHÔNG được hard-code màu, bo góc hay khoảng cách: mọi giá trị đi qua token ở đây.
  *
  * Khối màu gắn vào bất kỳ phần tử nào có data-theme / data-accent (không chỉ <html>), nên một vùng con
- * (vd. trang playground, ô mẫu màu) có thể hiển thị theme khác với phần còn lại.
+ * (vd. trang playground, ô mẫu màu) có thể hiển thị theme khác với phần còn lại. Selector con dùng :where()
+ * để có độ ưu tiên thấp hơn selector cùng phần tử, nên vùng con có cả data-theme lẫn data-accent luôn thắng.
  *
  * Cách đổi nhanh:
  *   - Màu chủ đạo: sửa 4 biến --primary* trong khối [data-theme][data-accent] (hoặc thêm preset, xem THEME.md).
@@ -115,35 +116,35 @@
 
 /* ---------- Màu chủ đạo (preset) — sáng ---------- */
 [data-theme='light'][data-accent='pink'],
-[data-theme='light'] [data-accent='pink'] {
+[data-theme='light'] :where([data-accent='pink']) {
   --primary: #d2336f;
   --on-primary: #ffffff;
   --primary-soft: #ffdce8;
   --primary-ink: #a81f55;
 }
 [data-theme='light'][data-accent='lavender'],
-[data-theme='light'] [data-accent='lavender'] {
+[data-theme='light'] :where([data-accent='lavender']) {
   --primary: #7a5ad6;
   --on-primary: #ffffff;
   --primary-soft: #e9e0ff;
   --primary-ink: #5b3bb8;
 }
 [data-theme='light'][data-accent='sky'],
-[data-theme='light'] [data-accent='sky'] {
+[data-theme='light'] :where([data-accent='sky']) {
   --primary: #1d78bf;
   --on-primary: #ffffff;
   --primary-soft: #d8eeff;
   --primary-ink: #12578f;
 }
 [data-theme='light'][data-accent='mint'],
-[data-theme='light'] [data-accent='mint'] {
+[data-theme='light'] :where([data-accent='mint']) {
   --primary: #178059;
   --on-primary: #ffffff;
   --primary-soft: #d3f5e5;
   --primary-ink: #11694a;
 }
 [data-theme='light'][data-accent='peach'],
-[data-theme='light'] [data-accent='peach'] {
+[data-theme='light'] :where([data-accent='peach']) {
   --primary: #c64d17;
   --on-primary: #ffffff;
   --primary-soft: #ffe3d3;
@@ -152,35 +153,35 @@
 
 /* ---------- Màu chủ đạo (preset) — tối ---------- */
 [data-theme='dark'][data-accent='pink'],
-[data-theme='dark'] [data-accent='pink'] {
+[data-theme='dark'] :where([data-accent='pink']) {
   --primary: #ff8db8;
   --on-primary: #2a1030;
   --primary-soft: #5a2c55;
   --primary-ink: #ffb0ce;
 }
 [data-theme='dark'][data-accent='lavender'],
-[data-theme='dark'] [data-accent='lavender'] {
+[data-theme='dark'] :where([data-accent='lavender']) {
   --primary: #b9a2ff;
   --on-primary: #1f1640;
   --primary-soft: #4a3b82;
   --primary-ink: #d4c6ff;
 }
 [data-theme='dark'][data-accent='sky'],
-[data-theme='dark'] [data-accent='sky'] {
+[data-theme='dark'] :where([data-accent='sky']) {
   --primary: #7ccbff;
   --on-primary: #0f2238;
   --primary-soft: #24507a;
   --primary-ink: #a8dcff;
 }
 [data-theme='dark'][data-accent='mint'],
-[data-theme='dark'] [data-accent='mint'] {
+[data-theme='dark'] :where([data-accent='mint']) {
   --primary: #7de0b6;
   --on-primary: #0f2a20;
   --primary-soft: #23604b;
   --primary-ink: #a5edcf;
 }
 [data-theme='dark'][data-accent='peach'],
-[data-theme='dark'] [data-accent='peach'] {
+[data-theme='dark'] :where([data-accent='peach']) {
   --primary: #ffae82;
   --on-primary: #3a1a0a;
   --primary-soft: #6a3c27;

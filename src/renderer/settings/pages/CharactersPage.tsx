@@ -92,7 +92,7 @@ export function CharactersPage({ config }: { config: AppConfig }): React.JSX.Ele
   const selected = config.characters.find((c) => c.id === selectedId) ?? null
 
   return (
-    <Page title="Nhân vật" description="Thả ảnh PNG, WebP hoặc GIF có nền trong suốt, rồi chỉnh cỡ, hướng và điểm neo.">
+    <Page fill title="Nhân vật" description="Thả ảnh PNG, WebP hoặc GIF có nền trong suốt, rồi chỉnh cỡ, hướng và điểm neo.">
       {config.characters.length === 0 ? (
         <EmptyState
           title="Chưa có nhân vật"

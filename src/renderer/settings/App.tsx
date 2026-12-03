@@ -1,7 +1,6 @@
 import { BellRing, Footprints, Heart, MessageCircleHeart, Palette, PawPrint, Shapes } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import styles from './App.module.css'
-import { TitleBar } from './components/layout/TitleBar'
 import { ChibiFace, Tabs, ToastProvider, type TabItem } from './components/ui'
 import { AboutPage } from './pages/AboutPage'
 import { AppearancePage } from './pages/AppearancePage'
@@ -58,7 +57,6 @@ export function App(): React.JSX.Element {
   return (
     <ToastProvider>
       <div className={styles.shell}>
-        <TitleBar version={appInfo?.version ?? null} />
         <Tabs<PageId> items={TABS} value={page} onChange={setPage} label="Mục cài đặt" idPrefix="settings" />
         <main id="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${page}`} className={styles.content}>
           {pages[page]}

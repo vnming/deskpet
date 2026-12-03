@@ -37,8 +37,6 @@ export interface SettingsApi {
   importCharacter(): Promise<ImportResult>
   /** Import file ảnh được kéo-thả vào cửa sổ. */
   importCharacterFile(file: File): Promise<ImportResult>
-  /** Thu nhỏ hoặc đóng cửa sổ Cài đặt (thanh tiêu đề tự vẽ). */
-  windowControl(action: 'minimize' | 'close'): void
   removeCharacter(id: string): Promise<void>
   setShown(id: string, shown: boolean): Promise<boolean>
   makePrimary(id: string): Promise<void>

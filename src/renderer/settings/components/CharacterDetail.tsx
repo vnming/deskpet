@@ -1,5 +1,5 @@
 import { FlipHorizontal2, Star, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MAX_SHOWN_CHARACTERS } from '../../../shared/constants'
 import { frameSize } from '../../../shared/sprite'
 import type { CharacterPatch, CharacterProfile } from '../../../shared/types'
@@ -11,9 +11,20 @@ import { SizeSlider } from './SizeSlider'
 import { SpritePreview } from './SpritePreview'
 import { Button, Card, ConfirmDialog, Switch, Tag, TextInput, cx, useToast } from './ui'
 
-/** Kích thước tối đa của khung xem trước trong Settings (px). */
-const PREVIEW_BOX = 220
-const PREVIEW_PADDING = 16
+/** Cạnh ngắn của vùng nội dung (không gồm padding) của phần tử, cập nhật khi đổi cỡ. */
+function useContentSize(ref: React.RefObject<HTMLElement | null>): number {
+  const [size, setSize] = useState(0)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setSize(Math.floor(Math.min(entry.contentRect.width, entry.contentRect.height)))
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ref])
+  return size
+}
 
 interface Props {
   character: CharacterProfile
@@ -30,6 +41,8 @@ export function CharacterDetail({ character, isShown, isPrimary, canShowMore, pe
   const toast = useToast()
   const [name, setName] = useState(character.name)
   const [confirmRemove, setConfirmRemove] = useState(false)
+  const previewRef = useRef<HTMLDivElement>(null)
+  const box = useContentSize(previewRef)
 
   async function update(patch: CharacterPatch): Promise<void> {
     try {
@@ -67,24 +80,27 @@ export function CharacterDetail({ character, isShown, isPrimary, canShowMore, pe
   const frame = frameSize(character)
   const realW = frame.width * character.scale
   const realH = frame.height * character.scale
-  const fit = Math.min(1, PREVIEW_BOX / Math.max(realW, realH))
+  const fit = box > 0 ? Math.min(1, box / Math.max(realW, realH)) : 0
 
   return (
     <Card className={styles.card}>
       <div className={styles.detail}>
         <div className={styles.layout}>
-          <div
-            className={cx(styles.preview, checker.checker)}
-            style={{ width: PREVIEW_BOX + 2 * PREVIEW_PADDING, height: PREVIEW_BOX + 2 * PREVIEW_PADDING, padding: PREVIEW_PADDING }}
-          >
-            <SpritePreview
-              character={character}
-              width={Math.round(realW * fit)}
-              height={Math.round(realH * fit)}
-              label={`Ảnh nhân vật ${character.name}`}
-              anchor={character.anchor}
-            />
-            {fit < 1 && <span className={styles.previewNote}>Xem trước thu nhỏ {Math.round(fit * 100)}%</span>}
+          <div ref={previewRef} className={cx(styles.preview, checker.checker)}>
+            {fit > 0 && (
+              <SpritePreview
+                character={character}
+                width={Math.max(1, Math.round(realW * fit))}
+                height={Math.max(1, Math.round(realH * fit))}
+                label={`Ảnh nhân vật ${character.name}`}
+                anchor={character.anchor}
+              />
+            )}
+            {fit > 0 && fit < 1 && (
+              <span className={styles.previewNote} title="Xem trước đang được thu nhỏ cho vừa khung">
+                {Math.round(fit * 100)}%
+              </span>
+            )}
           </div>
 
           <div className={styles.form}>

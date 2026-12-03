@@ -1,9 +1,10 @@
 import { Monitor, Moon, Palette, Sun, SunMoon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { THEME_ACCENTS } from '../../../shared/constants'
-import type { AppSettings, ThemeAccent, ThemeMode } from '../../../shared/types'
+import type { AppSettings, ThemeMode } from '../../../shared/types'
 import { Page } from '../components/layout/Page'
-import { Card, cx } from '../components/ui'
+import { Card, cx, useToast } from '../components/ui'
+import { ACCENT_LABELS } from '../theme/labels'
 import styles from './AppearancePage.module.css'
 
 const MODES: { id: ThemeMode; label: string; hint: string; icon: ReactNode }[] = [
@@ -12,19 +13,15 @@ const MODES: { id: ThemeMode; label: string; hint: string; icon: ReactNode }[] =
   { id: 'dark', label: 'Tối', hint: 'Nền tím than dịu', icon: <Moon size={22} aria-hidden="true" /> }
 ]
 
-const ACCENT_LABELS: Record<ThemeAccent, string> = {
-  pink: 'Hồng dâu',
-  lavender: 'Tím lavender',
-  sky: 'Xanh trời',
-  mint: 'Xanh bạc hà',
-  peach: 'Cam đào'
-}
-
-function update(patch: Partial<Pick<AppSettings, 'themeMode' | 'themeAccent'>>): void {
-  void window.settingsApi.updateSettings(patch)
-}
-
 export function AppearancePage({ settings }: { settings: AppSettings }): React.JSX.Element {
+  const toast = useToast()
+
+  function update(patch: Partial<Pick<AppSettings, 'themeMode' | 'themeAccent'>>): void {
+    window.settingsApi.updateSettings(patch).catch(() => {
+      toast.show('Không lưu được giao diện. Hãy khởi động lại DeskPet rồi thử lại.', 'danger')
+    })
+  }
+
   return (
     <Page title="Giao diện" description="Chọn chế độ sáng/tối và màu chủ đạo cho cửa sổ Cài đặt. Lưu ngay khi bạn chọn.">
       <Card title="Chế độ" icon={<SunMoon size={20} />}>

@@ -79,3 +79,10 @@
   width: 36px;
   height: 36px;
 }
+
+/* Cửa sổ thấp: khung thả ở cột danh sách bỏ dòng gợi ý để danh sách còn chỗ. */
+@media (max-height: 600px) {
+  .compact .hint {
+    display: none;
+  }
+}

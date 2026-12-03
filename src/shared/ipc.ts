@@ -35,7 +35,6 @@ export const IPC = {
   settingsGetLedgeStatus: 'settings:get-ledge-status',
   settingsImportCharacter: 'settings:import-character',
   settingsImportCharacterPath: 'settings:import-character-path',
-  settingsWindowControl: 'settings:window-control',
   settingsRemoveCharacter: 'settings:remove-character',
   settingsSetShown: 'settings:set-shown',
   settingsMakePrimary: 'settings:make-primary',
@@ -82,7 +81,6 @@ export interface SendMap {
   [IPC.petBubbleReady]: { id: number; width: number; height: number }
   [IPC.petBubbleClosed]: { id: number; reason: BubbleCloseReason }
   [IPC.settingsPreviewScale]: { id: string; scale: number }
-  [IPC.settingsWindowControl]: { action: 'minimize' | 'close' }
 }
 
 /** Sự kiện main -> renderer (webContents.send / ipcRenderer.on). */

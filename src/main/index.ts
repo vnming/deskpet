@@ -1,5 +1,5 @@
 // Điểm vào main process: vòng đời app, single instance, nối các service lại với nhau.
-import { Menu, app } from 'electron'
+import { Menu, app, nativeTheme } from 'electron'
 import { IPC } from '../shared/ipc'
 import { SNOOZE_MINUTES } from '../shared/constants'
 import type { AppSettings, SettingsPatch } from '../shared/types'
@@ -47,6 +47,7 @@ async function bootstrap(): Promise<void> {
   const screens = new ScreenService()
   const autoStart = new AutoStart()
   const trayIcon = resourcePath('tray.png')
+  nativeTheme.themeSource = store.get().settings.themeMode
   const settingsWindow = new SettingsWindow(trayIcon, () => store.get().settings.themeMode)
   let quitting = false
 
@@ -207,6 +208,8 @@ async function bootstrap(): Promise<void> {
     tray.refresh(config)
     scheduleDndEnd(config.settings)
     ledgeService?.setEnabled(config.settings.walkOnWindows)
+    // Thanh tiêu đề Windows, menu khay và prefers-color-scheme của Settings theo chế độ người dùng chọn.
+    nativeTheme.themeSource = config.settings.themeMode
     settingsWindow.send(IPC.settingsConfigChanged, config)
   })
   // Làm mới menu khay mỗi 30 giây (thời gian còn lại của pomodoro / Không làm phiền).
