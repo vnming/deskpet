@@ -4,6 +4,12 @@
   grid-template-columns: 232px minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
+  transition: grid-template-columns var(--duration-base) var(--ease);
+}
+
+/* Thu gọn: cột chỉ còn ảnh thu nhỏ, phần chi tiết được thêm chỗ. */
+.layoutCollapsed {
+  grid-template-columns: 88px minmax(0, 1fr);
 }
 
 .column {
@@ -26,4 +32,33 @@
 
 .emptyDrop {
   width: min(100%, 360px);
+}
+
+.listCardCollapsed {
+  align-items: center;
+  padding: var(--space-3) var(--space-2);
+}
+
+.listHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.listCardCollapsed .listHeader {
+  justify-content: center;
+}
+
+.listTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-lg);
+}
+
+.listTitle svg {
+  flex: none;
+  color: var(--primary-ink);
 }

@@ -1,4 +1,4 @@
-import { PawPrint } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen, PawPrint } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { MAX_SHOWN_CHARACTERS } from '../../../shared/constants'
 import type { ImportResult } from '../../../shared/ipc'
@@ -7,13 +7,34 @@ import { CharacterDetail } from '../components/CharacterDetail'
 import { CharacterList } from '../components/CharacterList'
 import { DropZone } from '../components/DropZone'
 import { Page } from '../components/layout/Page'
-import { Card, EmptyState, useToast } from '../components/ui'
+import { Card, EmptyState, IconButton, cx, useToast } from '../components/ui'
 import styles from './CharactersPage.module.css'
+
+const COLLAPSED_KEY = 'deskpet.settings.characterListCollapsed'
+
+function readCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(COLLAPSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 export function CharactersPage({ config }: { config: AppConfig }): React.JSX.Element {
   const toast = useToast()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+
+  function toggleCollapsed(): void {
+    const next = !collapsed
+    setCollapsed(next)
+    try {
+      window.localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0')
+    } catch {
+      // Không lưu được thì chỉ mất lựa chọn ở lần mở sau.
+    }
+  }
 
   // Giữ lựa chọn hợp lệ: mặc định chọn nhân vật đang dùng.
   useEffect(() => {
@@ -57,9 +78,10 @@ export function CharactersPage({ config }: { config: AppConfig }): React.JSX.Ele
 
   const pick = (): Promise<void> => runImport(() => window.settingsApi.importCharacter())
   const dropFile = (file: File): Promise<void> => runImport(() => window.settingsApi.importCharacterFile(file))
-  const dropZone = (compact: boolean): React.JSX.Element => (
+  const dropZone = (compact: boolean, iconOnly = false): React.JSX.Element => (
     <DropZone
       compact={compact}
+      iconOnly={iconOnly}
       busy={importing}
       onPick={() => void pick()}
       onFile={(file) => void dropFile(file)}
@@ -78,18 +100,34 @@ export function CharactersPage({ config }: { config: AppConfig }): React.JSX.Ele
           action={<div className={styles.emptyDrop}>{dropZone(false)}</div>}
         />
       ) : (
-        <div className={styles.layout}>
+        <div className={cx(styles.layout, collapsed && styles.layoutCollapsed)}>
           <aside className={styles.column}>
-            <Card className={styles.listCard} title="Danh sách" icon={<PawPrint size={20} />}>
-              <div className={styles.scroll}>
+            <Card className={cx(styles.listCard, collapsed && styles.listCardCollapsed)}>
+              <div className={styles.listHeader}>
+                {!collapsed && (
+                  <h3 className={styles.listTitle}>
+                    <PawPrint size={20} aria-hidden="true" />
+                    Danh sách
+                  </h3>
+                )}
+                <IconButton
+                  label={collapsed ? 'Mở rộng danh sách nhân vật' : 'Thu gọn danh sách nhân vật'}
+                  icon={collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+                  aria-expanded={!collapsed}
+                  aria-controls="character-list"
+                  onClick={toggleCollapsed}
+                />
+              </div>
+              <div id="character-list" className={styles.scroll}>
                 <CharacterList
                   characters={config.characters}
                   shownIds={config.shownCharacterIds}
                   selectedId={selectedId}
                   onSelect={setSelectedId}
+                  collapsed={collapsed}
                 />
               </div>
-              {dropZone(true)}
+              {dropZone(true, collapsed)}
             </Card>
           </aside>
           {selected && (

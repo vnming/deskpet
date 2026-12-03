@@ -3,7 +3,7 @@
 // ảnh lấy từ webContents.capturePage(). userData trỏ vào thư mục tạm nên không đụng cấu hình/app DeskPet thật.
 //
 //   npm run build && npm run shots -- [--out DIR] [--tabs a,b] [--modes light,dark] [--sizes 720x520,920x640]
-//                                     [--accent pink|lavender|sky|mint|peach] [--wait MS] [--scroll PX] [--show]
+//                                     [--accent pink|lavender|sky|mint|peach] [--wait MS] [--scroll PX] [--eval JS] [--show]
 const { app, BrowserWindow, ipcMain, net, protocol } = require('electron')
 const { existsSync, mkdirSync, mkdtempSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
@@ -29,6 +29,7 @@ function parseArgs(argv) {
     else if (key === '--accent') (args.accent = value), i++
     else if (key === '--wait') (args.wait = Number(value)), i++
     else if (key === '--show') args.show = true
+    else if (key === '--eval') (args.evalCode = value), i++
     else if (key === '--scroll') (args.scroll = Number(value)), i++
   }
   for (const mode of args.modes) if (mode !== 'light' && mode !== 'dark') throw new Error(`--modes chỉ nhận light/dark, nhận được "${mode}"`)
@@ -190,6 +191,10 @@ async function main() {
         messages.length = 0
         await run(`document.querySelector('#settings-tab-${tab}').click()`)
         await sleep(args.wait)
+        if (args.evalCode) {
+          await run(args.evalCode)
+          await sleep(400)
+        }
         if (args.scroll) {
           await run(`document.getElementById('settings-panel').scrollTop = ${args.scroll}`)
           await sleep(150)

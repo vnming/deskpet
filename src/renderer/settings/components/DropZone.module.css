@@ -67,3 +67,15 @@
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
+
+/* Danh sách thu gọn: chỉ còn nút vuông có icon, vẫn nhận file thả vào. */
+.iconOnly {
+  min-height: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+}
+
+.iconOnly .icon {
+  width: 36px;
+  height: 36px;
+}

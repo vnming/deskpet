@@ -11,6 +11,8 @@ interface Props {
   shownIds: string[]
   selectedId: string | null
   onSelect(id: string): void
+  /** Thu gọn: chỉ hiện ảnh thu nhỏ (tên nằm trong tooltip và nhãn đọc màn hình). */
+  collapsed?: boolean
 }
 
 /** Ảnh thu nhỏ 40px: sprite sheet chỉ hiện khung đầu, không chạy hoạt ảnh. */
@@ -27,7 +29,7 @@ function Thumb({ character }: { character: CharacterProfile }): React.JSX.Elemen
   )
 }
 
-export function CharacterList({ characters, shownIds, selectedId, onSelect }: Props): React.JSX.Element {
+export function CharacterList({ characters, shownIds, selectedId, onSelect, collapsed }: Props): React.JSX.Element {
   return (
     <nav aria-label="Danh sách nhân vật">
       <ul className={styles.list}>
@@ -37,24 +39,28 @@ export function CharacterList({ characters, shownIds, selectedId, onSelect }: Pr
             <li key={c.id}>
               <button
                 type="button"
-                className={cx(styles.item, selected && styles.selected)}
+                className={cx(styles.item, collapsed && styles.compact, selected && styles.selected)}
+                title={collapsed ? c.name : undefined}
+                aria-label={collapsed ? c.name : undefined}
                 aria-current={selected ? 'true' : undefined}
                 onClick={() => onSelect(c.id)}
               >
                 <span className={cx(styles.thumb, checker.checker)}>
                   <Thumb character={c} />
                 </span>
-                <span className={styles.meta}>
-                  <span className={styles.name}>{c.name}</span>
-                  <span className={styles.sub}>
-                    <span>{Math.round(c.scale * 100)}%</span>
-                    {shownIds[0] === c.id ? (
-                      <Tag tone="primary">Chính</Tag>
-                    ) : shownIds.includes(c.id) ? (
-                      <Tag tone="success">Đang hiện</Tag>
-                    ) : null}
+                {!collapsed && (
+                  <span className={styles.meta}>
+                    <span className={styles.name}>{c.name}</span>
+                    <span className={styles.sub}>
+                      <span>{Math.round(c.scale * 100)}%</span>
+                      {shownIds[0] === c.id ? (
+                        <Tag tone="primary">Chính</Tag>
+                      ) : shownIds.includes(c.id) ? (
+                        <Tag tone="success">Đang hiện</Tag>
+                      ) : null}
+                    </span>
                   </span>
-                </span>
+                )}
               </button>
             </li>
           )

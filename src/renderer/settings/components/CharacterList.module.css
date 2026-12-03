@@ -71,3 +71,10 @@
   font-size: var(--text-sm);
   font-weight: 600;
 }
+
+/* Thu gọn: mỗi nhân vật chỉ còn ảnh thu nhỏ, căn giữa. */
+.compact {
+  justify-content: center;
+  min-height: 0;
+  padding: var(--space-1);
+}

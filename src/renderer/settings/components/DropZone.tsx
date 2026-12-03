@@ -15,11 +15,13 @@ interface Props {
   busy?: boolean
   /** Gọn hơn, dùng ở cột danh sách. */
   compact?: boolean
+  /** Chỉ hiện icon (danh sách đang thu gọn). */
+  iconOnly?: boolean
 }
 
 const hasFiles = (event: DragEvent): boolean => Array.from(event.dataTransfer.types).includes('Files')
 
-export function DropZone({ onPick, onFile, onReject, busy, compact }: Props): React.JSX.Element {
+export function DropZone({ onPick, onFile, onReject, busy, compact, iconOnly }: Props): React.JSX.Element {
   const [dragging, setDragging] = useState(false)
   // dragenter/dragleave bắn cho cả phần tử con: đếm để khỏi nhấp nháy.
   const depth = useRef(0)
@@ -62,7 +64,9 @@ export function DropZone({ onPick, onFile, onReject, busy, compact }: Props): Re
   return (
     <button
       type="button"
-      className={cx(styles.zone, compact && styles.compact, dragging && styles.dragging)}
+      className={cx(styles.zone, compact && styles.compact, iconOnly && styles.iconOnly, dragging && styles.dragging)}
+      title={iconOnly ? 'Thêm nhân vật: thả ảnh vào đây hoặc bấm để chọn file' : undefined}
+      aria-label={iconOnly ? 'Thêm nhân vật: thả ảnh vào đây hoặc bấm để chọn file' : undefined}
       disabled={busy}
       onClick={onPick}
       onDragEnter={onDragEnter}
@@ -73,8 +77,12 @@ export function DropZone({ onPick, onFile, onReject, busy, compact }: Props): Re
       <span className={styles.icon} aria-hidden="true">
         <ImagePlus size={compact ? 20 : 26} />
       </span>
-      <span className={styles.title}>{busy ? 'Đang import…' : dragging ? 'Thả ảnh vào đây nhé!' : 'Thả ảnh vào đây'}</span>
-      <span className={styles.hint}>hoặc bấm để chọn file ({IMPORT_EXTENSIONS.join(', ').toUpperCase()})</span>
+      {!iconOnly && (
+        <>
+          <span className={styles.title}>{busy ? 'Đang import…' : dragging ? 'Thả ảnh vào đây nhé!' : 'Thả ảnh vào đây'}</span>
+          <span className={styles.hint}>hoặc bấm để chọn file ({IMPORT_EXTENSIONS.join(', ').toUpperCase()})</span>
+        </>
+      )}
     </button>
   )
 }
