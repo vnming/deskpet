@@ -1,15 +1,16 @@
 import { frameSize } from '../../../shared/sprite'
-import { SpritePreview } from './SpritePreview'
 import type { CharacterProfile } from '../../../shared/types'
+import checker from './checker.module.css'
+import styles from './CharacterList.module.css'
+import { SpritePreview } from './SpritePreview'
+import { Tag, cx } from './ui'
 
 interface Props {
   characters: CharacterProfile[]
   /** Nhân vật đang hiện, theo thứ tự (đầu tiên = nhân vật chính). */
   shownIds: string[]
   selectedId: string | null
-  importing: boolean
   onSelect(id: string): void
-  onImport(): void
 }
 
 /** Ảnh thu nhỏ 40px: sprite sheet chỉ hiện khung đầu, không chạy hoạt ảnh. */
@@ -26,41 +27,38 @@ function Thumb({ character }: { character: CharacterProfile }): React.JSX.Elemen
   )
 }
 
-export function CharacterList(props: Props): React.JSX.Element {
-  const { characters, shownIds, selectedId, importing, onSelect, onImport } = props
+export function CharacterList({ characters, shownIds, selectedId, onSelect }: Props): React.JSX.Element {
   return (
-    <nav className="character-list" aria-label="Danh sách nhân vật">
-      <div className="list-header">
-        <h3>Danh sách</h3>
-        <button type="button" className="button small" onClick={onImport} disabled={importing}>
-          {importing ? 'Đang import…' : '+ Import ảnh'}
-        </button>
-      </div>
-      <ul>
-        {characters.map((c) => (
-          <li key={c.id}>
-            <button
-              type="button"
-              className={`character-item${c.id === selectedId ? ' selected' : ''}`}
-              aria-current={c.id === selectedId ? 'true' : undefined}
-              onClick={() => onSelect(c.id)}
-            >
-              <span className="thumb checker">
-                <Thumb character={c} />
-              </span>
-              <span className="character-meta">
-                <span className="character-name">{c.name}</span>
-                <span className="character-sub">
-                  {Math.round(c.scale * 100)}%{shownIds[0] === c.id ? (
-                    <span className="badge">Chính</span>
-                  ) : shownIds.includes(c.id) ? (
-                    <span className="badge subtle">Đang hiện</span>
-                  ) : null}
+    <nav aria-label="Danh sách nhân vật">
+      <ul className={styles.list}>
+        {characters.map((c) => {
+          const selected = c.id === selectedId
+          return (
+            <li key={c.id}>
+              <button
+                type="button"
+                className={cx(styles.item, selected && styles.selected)}
+                aria-current={selected ? 'true' : undefined}
+                onClick={() => onSelect(c.id)}
+              >
+                <span className={cx(styles.thumb, checker.checker)}>
+                  <Thumb character={c} />
                 </span>
-              </span>
-            </button>
-          </li>
-        ))}
+                <span className={styles.meta}>
+                  <span className={styles.name}>{c.name}</span>
+                  <span className={styles.sub}>
+                    <span>{Math.round(c.scale * 100)}%</span>
+                    {shownIds[0] === c.id ? (
+                      <Tag tone="primary">Chính</Tag>
+                    ) : shownIds.includes(c.id) ? (
+                      <Tag tone="success">Đang hiện</Tag>
+                    ) : null}
+                  </span>
+                </span>
+              </button>
+            </li>
+          )
+        })}
       </ul>
     </nav>
   )

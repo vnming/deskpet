@@ -1,0 +1,29 @@
+/* Cột danh sách riêng bên trái (cuộn riêng), chi tiết bên phải. */
+.layout {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.column {
+  min-width: 0;
+}
+
+.listCard {
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+/* Danh sách cuộn riêng khi có nhiều nhân vật. */
+.scroll {
+  max-height: 264px;
+  min-height: 120px;
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  overflow-y: auto;
+}
+
+.emptyDrop {
+  width: min(100%, 360px);
+}

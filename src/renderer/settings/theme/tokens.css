@@ -1,0 +1,188 @@
+/*
+ * Design token của cửa sổ Settings, chủ đề "chibi kẹo ngọt".
+ * Component KHÔNG được hard-code màu, bo góc hay khoảng cách: mọi giá trị đi qua token ở đây.
+ *
+ * Khối màu gắn vào bất kỳ phần tử nào có data-theme / data-accent (không chỉ <html>), nên một vùng con
+ * (vd. trang playground, ô mẫu màu) có thể hiển thị theme khác với phần còn lại.
+ *
+ * Cách đổi nhanh:
+ *   - Màu chủ đạo: sửa 4 biến --primary* trong khối [data-theme][data-accent] (hoặc thêm preset, xem THEME.md).
+ *   - Độ bo: sửa --radius-card / --radius-control.
+ *   - Cả giao diện: sửa khối màu sáng/tối bên dưới.
+ * Test tests/themeContrast.test.ts đọc đúng file này để kiểm tra độ tương phản WCAG AA.
+ */
+
+/* ---------- Token không phụ thuộc chế độ sáng/tối ---------- */
+:root {
+  --font-sans: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --leading: 1.5;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius-card: 22px;
+  --radius-control: 14px;
+  --radius-pill: 999px;
+
+  /* Viền "nét vẽ" đậm kiểu sticker chibi. */
+  --outline-width: 2px;
+  --focus-width: 3px;
+
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --control-height: 40px;
+  --control-height-sm: 32px;
+  --tap-target: 40px;
+}
+
+/* ---------- Sáng: sữa dâu ---------- */
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #fff1f5;
+  --bg-dot: #ffd9e5;
+  --surface: #ffffff;
+  --surface-2: #ffe6ee;
+  --surface-3: #ffd6e4;
+  --border: #f4c4d6;
+  --outline: #6a3c63;
+  --shadow-ink: rgba(106, 60, 99, 0.28);
+  --shadow-soft: rgba(106, 60, 99, 0.12);
+
+  --text: #46233f;
+  --text-muted: #85587c;
+
+  --accent: #8fd3ff;
+  --on-accent: #1f2f5c;
+
+  --success-bg: #d9f7e8;
+  --success-text: #1b6b47;
+  --warning-bg: #fff0c2;
+  --warning-text: #7a4f00;
+  --danger-bg: #ffdde3;
+  --danger-text: #a3173a;
+  --info-bg: #ddf1ff;
+  --info-text: #1d5c8c;
+
+  --danger: #c4213f;
+  --on-danger: #ffffff;
+}
+
+/* ---------- Tối: đêm kẹo (tím than dịu, không đen thuần) ---------- */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #251b38;
+  --bg-dot: #2f2447;
+  --surface: #32254a;
+  --surface-2: #3e2f5c;
+  --surface-3: #4a3a6c;
+  --border: #54427a;
+  --outline: #a58bd6;
+  --shadow-ink: rgba(10, 5, 20, 0.55);
+  --shadow-soft: rgba(10, 5, 20, 0.35);
+
+  --text: #ffeaf3;
+  --text-muted: #cdb8dc;
+
+  --accent: #8fd3ff;
+  --on-accent: #12203f;
+
+  --success-bg: #1f4a3a;
+  --success-text: #a5edcf;
+  --warning-bg: #4d3d17;
+  --warning-text: #ffd98a;
+  --danger-bg: #54212f;
+  --danger-text: #ffb3c0;
+  --info-bg: #1f3f5f;
+  --info-text: #a8dcff;
+
+  --danger: #ff8fa3;
+  --on-danger: #3a0d19;
+}
+
+/* ---------- Màu chủ đạo (preset) — sáng ---------- */
+[data-theme='light'][data-accent='pink'],
+[data-theme='light'] [data-accent='pink'] {
+  --primary: #d2336f;
+  --on-primary: #ffffff;
+  --primary-soft: #ffdce8;
+  --primary-ink: #a81f55;
+}
+[data-theme='light'][data-accent='lavender'],
+[data-theme='light'] [data-accent='lavender'] {
+  --primary: #7a5ad6;
+  --on-primary: #ffffff;
+  --primary-soft: #e9e0ff;
+  --primary-ink: #5b3bb8;
+}
+[data-theme='light'][data-accent='sky'],
+[data-theme='light'] [data-accent='sky'] {
+  --primary: #1d78bf;
+  --on-primary: #ffffff;
+  --primary-soft: #d8eeff;
+  --primary-ink: #12578f;
+}
+[data-theme='light'][data-accent='mint'],
+[data-theme='light'] [data-accent='mint'] {
+  --primary: #178059;
+  --on-primary: #ffffff;
+  --primary-soft: #d3f5e5;
+  --primary-ink: #11694a;
+}
+[data-theme='light'][data-accent='peach'],
+[data-theme='light'] [data-accent='peach'] {
+  --primary: #c64d17;
+  --on-primary: #ffffff;
+  --primary-soft: #ffe3d3;
+  --primary-ink: #a8441a;
+}
+
+/* ---------- Màu chủ đạo (preset) — tối ---------- */
+[data-theme='dark'][data-accent='pink'],
+[data-theme='dark'] [data-accent='pink'] {
+  --primary: #ff8db8;
+  --on-primary: #2a1030;
+  --primary-soft: #5a2c55;
+  --primary-ink: #ffb0ce;
+}
+[data-theme='dark'][data-accent='lavender'],
+[data-theme='dark'] [data-accent='lavender'] {
+  --primary: #b9a2ff;
+  --on-primary: #1f1640;
+  --primary-soft: #4a3b82;
+  --primary-ink: #d4c6ff;
+}
+[data-theme='dark'][data-accent='sky'],
+[data-theme='dark'] [data-accent='sky'] {
+  --primary: #7ccbff;
+  --on-primary: #0f2238;
+  --primary-soft: #24507a;
+  --primary-ink: #a8dcff;
+}
+[data-theme='dark'][data-accent='mint'],
+[data-theme='dark'] [data-accent='mint'] {
+  --primary: #7de0b6;
+  --on-primary: #0f2a20;
+  --primary-soft: #23604b;
+  --primary-ink: #a5edcf;
+}
+[data-theme='dark'][data-accent='peach'],
+[data-theme='dark'] [data-accent='peach'] {
+  --primary: #ffae82;
+  --on-primary: #3a1a0a;
+  --primary-soft: #6a3c27;
+  --primary-ink: #ffcbaa;
+}

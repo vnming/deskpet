@@ -4,6 +4,7 @@
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { THEME_ACCENTS, THEME_MODES } from '../shared/constants'
 import { IPC, type AppInfo, type InvokeChannel, type InvokeMap, type SendChannel, type SendMap } from '../shared/ipc'
 import type { AppSettings, LedgeStatus, SettingsPatch } from '../shared/types'
 import type { CharacterImporter } from './CharacterImporter'
@@ -84,6 +85,8 @@ const PatchReq = z.object({
 // Chỉ kiểm tra kiểu ở đây; giới hạn giá trị do ConfigStore/schema đảm nhiệm.
 const SettingsReq = z
   .object({
+    themeMode: z.enum(THEME_MODES),
+    themeAccent: z.enum(THEME_ACCENTS),
     autoStart: z.boolean(),
     petVisible: z.boolean(),
     wanderEnabled: z.boolean(),
@@ -189,6 +192,13 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     return result
   })
 
+  handle(IPC.settingsImportCharacterPath, fromSettings, async (req) => {
+    const { path } = z.object({ path: z.string().min(1).max(2048) }).parse(req)
+    const result = await importer.importPath(path)
+    if (result.ok) store.addCharacter(result.character, true)
+    return result
+  })
+
   handle(IPC.settingsRemoveCharacter, fromSettings, async (req) => {
     await deps.removeCharacter(IdReq.parse(req).id)
   })
@@ -236,6 +246,16 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     else if (action === 'stop') deps.reminders.pomodoroStop()
     else deps.reminders.pomodoroSkip()
   })
+
+  on(
+    IPC.settingsWindowControl,
+    fromSettings,
+    ({ action }) => {
+      if (action === 'minimize') settingsWindow.window?.minimize()
+      else settingsWindow.window?.close()
+    },
+    z.object({ action: z.enum(['minimize', 'close']) })
+  )
 
   on(
     IPC.settingsPreviewScale,

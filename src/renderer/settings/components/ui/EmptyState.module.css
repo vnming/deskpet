@@ -1,0 +1,20 @@
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  border: var(--outline-width) dashed var(--border);
+  border-radius: var(--radius-card);
+  text-align: center;
+}
+
+.title {
+  font-size: var(--text-lg);
+}
+
+.description {
+  max-width: 44ch;
+  margin-bottom: var(--space-2);
+  color: var(--text-muted);
+}

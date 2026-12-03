@@ -9,6 +9,8 @@ import {
   BUBBLE_FONT_SIZE_MIN,
   DIALOGUE_MAX_LENGTH,
   DIALOGUE_MAX_LINES,
+  THEME_ACCENTS,
+  THEME_MODES,
   TYPING_SPEED_MAX,
   WALK_SPEED_MAX,
   WALK_SPEED_MIN,
@@ -61,6 +63,8 @@ export const DEFAULT_POMODORO: PomodoroConfig = {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  themeMode: 'system',
+  themeAccent: 'pink',
   autoStart: false,
   petVisible: true,
   wanderEnabled: true,
@@ -164,6 +168,8 @@ const PomodoroConfigSchema = z
 
 const SettingsSchema = z
   .object({
+    themeMode: z.enum(THEME_MODES).catch(DEFAULT_SETTINGS.themeMode),
+    themeAccent: z.enum(THEME_ACCENTS).catch(DEFAULT_SETTINGS.themeAccent),
     autoStart: z.boolean().catch(DEFAULT_SETTINGS.autoStart),
     petVisible: z.boolean().catch(DEFAULT_SETTINGS.petVisible),
     wanderEnabled: z.boolean().catch(DEFAULT_SETTINGS.wanderEnabled),

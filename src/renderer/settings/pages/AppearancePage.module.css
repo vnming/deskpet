@@ -1,0 +1,92 @@
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-3);
+}
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface);
+  border: var(--outline-width) solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+
+.option:hover {
+  background: var(--surface-2);
+  transform: translateY(-1px);
+}
+
+.selected,
+.selected:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.radio {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.option:has(.radio:focus-visible) {
+  outline: var(--focus-width) solid var(--primary);
+  outline-offset: 2px;
+}
+
+.optionIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--primary-ink);
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.optionLabel {
+  font-weight: 800;
+}
+
+.optionHint {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Ô mẫu màu: biến --primary lấy từ data-accent của chính ô (xem tokens.css). */
+.swatchOption {
+  min-height: 48px;
+}
+
+.swatch {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: var(--outline-width) solid var(--outline);
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 2px 0 var(--shadow-ink);
+}
+
+.selected .swatch {
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 5px var(--primary);
+}

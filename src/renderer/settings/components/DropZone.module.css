@@ -1,0 +1,69 @@
+.zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 140px;
+  padding: var(--space-4);
+  border: var(--outline-width) dashed var(--outline);
+  border-radius: var(--radius-card);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-base) var(--ease),
+    border-color var(--duration-base) var(--ease),
+    transform var(--duration-base) var(--ease);
+}
+
+.zone:hover:not(:disabled) {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.zone:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.compact {
+  min-height: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+}
+
+/* Đang kéo file qua khung: nhấn bằng màu chủ đạo, hơi phồng lên. */
+.dragging,
+.dragging:hover:not(:disabled) {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  border-style: solid;
+  transform: scale(1.02);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--primary-ink);
+}
+
+.compact .icon {
+  width: 36px;
+  height: 36px;
+}
+
+.title {
+  font-weight: 800;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

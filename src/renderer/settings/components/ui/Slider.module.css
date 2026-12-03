@@ -1,0 +1,92 @@
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.value {
+  font-weight: 800;
+  color: var(--primary-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.number {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.numberInput {
+  width: 76px;
+  padding: 0 var(--space-2);
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Thanh trượt: rãnh bo tròn tô màu chủ đạo tới vị trí hiện tại, núm tròn có viền nét vẽ. */
+.range {
+  flex: 1;
+  min-width: 0;
+  height: var(--tap-target);
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.range:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.range:focus-visible {
+  outline: none;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: 12px;
+  border: var(--outline-width) solid var(--outline);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(to right, var(--primary) var(--fill), var(--surface-3) var(--fill));
+}
+
+.range::-webkit-slider-thumb {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -9px;
+  border: var(--outline-width) solid var(--outline);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--shadow-ink);
+  transition: transform var(--duration-fast) var(--ease);
+}
+
+.range:hover:not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1.08);
+}
+
+.range:active:not(:disabled)::-webkit-slider-thumb {
+  transform: scale(0.96);
+}
+
+.range:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 var(--focus-width) var(--primary),
+    0 2px 0 var(--shadow-ink);
+}

@@ -1,0 +1,61 @@
+.list {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  overflow-x: auto;
+  background: var(--surface);
+  border: var(--outline-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 3px 0 var(--border);
+  scrollbar-width: none;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 0 auto;
+  min-height: var(--tap-target);
+  padding: 0 var(--space-3);
+  border: var(--outline-width) solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+
+.tab svg {
+  flex: none;
+}
+
+.tab:hover:not(.selected) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.tab:active {
+  transform: translateY(1px);
+}
+
+.selected {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--outline);
+  box-shadow: 0 2px 0 var(--shadow-ink);
+}
+
+/* Cửa sổ hẹp (tối thiểu 720px): thu gọn đệm để đủ 6 tab không phải cuộn ngang. */
+@media (max-width: 800px) {
+  .tab {
+    gap: var(--space-1);
+    padding: 0 10px;
+  }
+}

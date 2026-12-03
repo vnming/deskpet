@@ -1,0 +1,53 @@
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-4);
+  border: var(--outline-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(45deg, var(--surface-2) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--surface-2) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--surface-2) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--surface-2) 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+}
+
+.bubble {
+  position: relative;
+  max-width: 17em;
+  padding: 0.5em 0.8em;
+  border: 1.5px solid color-mix(in srgb, var(--bubble-fg) 16%, transparent);
+  border-radius: 14px;
+  background: var(--bubble-bg);
+  color: var(--bubble-fg);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* Mũi nhọn: hình vuông xoay 45° cùng màu nền và viền, trỏ xuống nhân vật. */
+.bubble::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 7px);
+  bottom: -8px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  border: inherit;
+  border-top: none;
+  border-left: none;
+  transform: rotate(45deg);
+}
+
+.face {
+  margin-top: var(--space-1);
+}

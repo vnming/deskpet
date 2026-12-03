@@ -1,12 +1,24 @@
 // Cửa sổ Cài đặt (React). Đóng cửa sổ chỉ huỷ cửa sổ, app vẫn chạy dưới khay.
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, nativeTheme } from 'electron'
+import { THEME_WINDOW_BACKGROUND } from '../shared/constants'
 import type { EventMap } from '../shared/ipc'
+import type { ThemeMode } from '../shared/types'
 import { loadRendererPage, preloadPath } from './paths'
 
 export class SettingsWindow {
   private win: BrowserWindow | null = null
 
-  constructor(private readonly iconPath: string) {}
+  constructor(
+    private readonly iconPath: string,
+    /** Chế độ giao diện đang chọn, để tô màu nền cửa sổ đúng ngay từ khung hình đầu. */
+    private readonly getThemeMode: () => ThemeMode
+  ) {}
+
+  private backgroundColor(): string {
+    const mode = this.getThemeMode()
+    const dark = mode === 'dark' || (mode === 'system' && nativeTheme.shouldUseDarkColors)
+    return THEME_WINDOW_BACKGROUND[dark ? 'dark' : 'light']
+  }
 
   open(): void {
     if (this.win && !this.win.isDestroyed()) {
@@ -19,13 +31,16 @@ export class SettingsWindow {
     const win = new BrowserWindow({
       width: 920,
       height: 640,
-      minWidth: 760,
-      minHeight: 540,
+      minWidth: 720,
+      minHeight: 520,
       show: false,
+      // Thanh tiêu đề tự vẽ trong renderer (bo tròn, theo theme); nút phóng to bị bỏ chủ ý.
+      frame: false,
+      maximizable: false,
       title: 'DeskPet – Cài đặt',
       icon: this.iconPath,
       autoHideMenuBar: true,
-      backgroundColor: '#f6f4f1',
+      backgroundColor: this.backgroundColor(),
       webPreferences: {
         preload: preloadPath('settings'),
         contextIsolation: true,

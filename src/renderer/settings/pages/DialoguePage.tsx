@@ -1,3 +1,4 @@
+import { MessageCircleHeart, MessageSquareQuote, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import {
   BUBBLE_DURATION_MAX,
@@ -7,33 +8,23 @@ import {
   BUBBLE_FONT_SIZE_MIN,
   CHAT_INTERVAL_OPTIONS,
   DIALOGUE_GROUP_LABELS,
-  DIALOGUE_MAX_LINES,
   TYPING_SPEED_MAX
 } from '../../../shared/constants'
-import type { AppConfig, BubbleStyle, CharacterProfile, DialogueGroup } from '../../../shared/types'
-import { Notice } from '../components/Notice'
+import type { AppConfig, BubbleStyle, DialogueGroup } from '../../../shared/types'
+import { BubblePreview } from '../components/dialogue/BubblePreview'
+import { ColorField } from '../components/dialogue/ColorField'
+import { DialogueGroupCard } from '../components/dialogue/DialogueGroupCard'
+import { Page } from '../components/layout/Page'
+import { Button, Card, EmptyState, Select, Slider, useToast } from '../components/ui'
 import { useDraft } from '../useDraft'
+import styles from './DialoguePage.module.css'
 
 const GROUPS = Object.keys(DIALOGUE_GROUP_LABELS) as DialogueGroup[]
 const PREVIEW_TEXT = 'Xin chào! Mình nói được tiếng Việt có dấu: ắ ằ ẳ ẵ ặ, ơ ư đ.'
 
-const GROUP_HINTS: Record<DialogueGroup, string> = {
-  idle: 'Nói ngẫu nhiên theo chu kỳ khi đang rảnh.',
-  click: 'Nói khi bạn click vào nhân vật.',
-  drag: 'Nói khi bạn nhấc nhân vật lên.',
-  morning: 'Nói một lần mỗi sáng (5:00–11:00) khi bạn bắt đầu dùng máy.'
-}
-
-function toLines(text: string): string[] {
-  return text
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean)
-}
-
 export function DialoguePage({ config }: { config: AppConfig }): React.JSX.Element {
+  const toast = useToast()
   const [characterId, setCharacterId] = useState<string | null>(config.shownCharacterIds[0] ?? null)
-  const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
     if (!characterId || !config.characters.some((c) => c.id === characterId)) {
@@ -44,116 +35,62 @@ export function DialoguePage({ config }: { config: AppConfig }): React.JSX.Eleme
   const character = config.characters.find((c) => c.id === characterId) ?? null
 
   async function preview(text: string): Promise<void> {
-    const ok = await window.settingsApi.previewSpeech({ text })
-    setNotice(ok ? null : 'Không có nhân vật nào đang hiện để nói thử. Bật "Hiện nhân vật" trong Cài đặt chung.')
+    try {
+      const ok = await window.settingsApi.previewSpeech({ text })
+      if (!ok) toast.show('Không có nhân vật nào đang hiện để nói thử. Bật "Hiện nhân vật" trong tab Hành vi.', 'warning')
+    } catch {
+      toast.show('Không phát thử được lời thoại.', 'danger')
+    }
   }
 
   return (
-    <>
-      <header className="page-header">
-        <h2>Lời thoại & bong bóng</h2>
-        <p className="muted">Mỗi dòng là một câu. Nhân vật chọn ngẫu nhiên một câu trong nhóm tương ứng.</p>
-      </header>
-      {notice && <Notice message={notice} tone="info" onClose={() => setNotice(null)} />}
-
-      <section className="card stack" aria-labelledby="dialogue-title">
-        <div className="card-header">
-          <h3 id="dialogue-title">Câu nói</h3>
-          {config.characters.length > 1 && (
-            <label className="inline-field">
-              <span>Nhân vật</span>
-              <select value={characterId ?? ''} onChange={(e) => setCharacterId(e.currentTarget.value)}>
-                {config.characters.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
-        {character ? (
-          <div className="dialogue-grid">
-            {GROUPS.map((group) => (
-              <DialogueGroupEditor
-                key={`${character.id}-${group}`}
-                character={character}
-                group={group}
-                onPreview={(text) => void preview(text)}
-              />
+    <Page
+      title="Lời thoại & bong bóng"
+      description="Mỗi nhóm là một thẻ, mỗi câu một dòng. Nhân vật chọn ngẫu nhiên một câu trong nhóm tương ứng."
+      actions={
+        config.characters.length > 1 ? (
+          <Select
+            label="Nhân vật"
+            value={characterId ?? ''}
+            onChange={(e) => setCharacterId(e.currentTarget.value)}
+            fieldClassName={styles.characterSelect}
+          >
+            {config.characters.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
             ))}
-          </div>
-        ) : (
-          <p className="muted">Chưa có nhân vật.</p>
-        )}
-      </section>
+          </Select>
+        ) : undefined
+      }
+    >
+      {character ? (
+        <div className={styles.groups}>
+          {GROUPS.map((group) => (
+            <DialogueGroupCard key={`${character.id}-${group}`} character={character} group={group} onPreview={(text) => void preview(text)} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState title="Chưa có nhân vật" description="Import một nhân vật ở tab Nhân vật rồi quay lại soạn lời thoại." />
+      )}
 
       <BubbleStyleCard style={config.settings.bubble} onPreview={() => void preview(PREVIEW_TEXT)} />
 
-      <section className="card stack" aria-labelledby="chatter-title">
-        <h3 id="chatter-title">Tự nói chuyện</h3>
-        <label className="field">
-          <span className="field-label-text">Nói một câu ngẫu nhiên khi rảnh</span>
-          <select
-            value={config.settings.chatIntervalMinutes}
-            onChange={(e) => void window.settingsApi.updateSettings({ chatIntervalMinutes: Number(e.currentTarget.value) })}
-          >
-            {CHAT_INTERVAL_OPTIONS.map((m) => (
-              <option key={m} value={m}>
-                {m === 0 ? 'Tắt' : `Khoảng ${m} phút một lần`}
-              </option>
-            ))}
-          </select>
-        </label>
-      </section>
-    </>
-  )
-}
-
-interface GroupProps {
-  character: CharacterProfile
-  group: DialogueGroup
-  onPreview(text: string): void
-}
-
-function DialogueGroupEditor({ character, group, onPreview }: GroupProps): React.JSX.Element {
-  const saved = character.dialogue[group].join('\n')
-  const [draft, setDraft] = useDraft(saved, (text) => {
-    void window.settingsApi.updateCharacter(character.id, {
-      dialogue: { [group]: toLines(text) }
-    })
-  }, 800)
-  const lines = toLines(draft)
-  const id = `dialogue-${group}`
-
-  function previewRandom(): void {
-    const line = lines[Math.floor(Math.random() * lines.length)]
-    if (line) onPreview(line)
-  }
-
-  return (
-    <div className="dialogue-group">
-      <div className="field-label">
-        <label htmlFor={id}>{DIALOGUE_GROUP_LABELS[group]}</label>
-        <span className="muted">
-          {lines.length}/{DIALOGUE_MAX_LINES} câu
-        </span>
-      </div>
-      <textarea
-        id={id}
-        rows={5}
-        value={draft}
-        spellCheck={false}
-        placeholder="Mỗi dòng một câu…"
-        onChange={(e) => setDraft(e.currentTarget.value)}
-      />
-      <div className="row-between">
-        <span className="muted small">{GROUP_HINTS[group]}</span>
-        <button type="button" className="button small ghost" disabled={lines.length === 0} onClick={previewRandom}>
-          Thử nói
-        </button>
-      </div>
-    </div>
+      <Card title="Tự nói chuyện" description="Khi rảnh, nhân vật tự nói một câu trong nhóm “Khi rảnh”." icon={<MessageCircleHeart size={20} />}>
+        <Select
+          label="Nói một câu ngẫu nhiên"
+          value={config.settings.chatIntervalMinutes}
+          onChange={(e) => void window.settingsApi.updateSettings({ chatIntervalMinutes: Number(e.currentTarget.value) })}
+          fieldClassName={styles.intervalSelect}
+        >
+          {CHAT_INTERVAL_OPTIONS.map((m) => (
+            <option key={m} value={m}>
+              {m === 0 ? 'Tắt' : `Khoảng ${m} phút một lần`}
+            </option>
+          ))}
+        </Select>
+      </Card>
+    </Page>
   )
 }
 
@@ -168,108 +105,62 @@ function BubbleStyleCard({ style, onPreview }: { style: BubbleStyle; onPreview()
   const [background, setBackground] = useDraft(style.backgroundColor, (v) => save({ backgroundColor: v }))
 
   return (
-    <section className="card stack" aria-labelledby="bubble-title">
-      <div className="card-header">
-        <h3 id="bubble-title">Bong bóng thoại</h3>
-        <button type="button" className="button small" onClick={onPreview}>
+    <Card
+      title="Bong bóng thoại"
+      description="Kiểu chữ, màu sắc và tốc độ của bong bóng nhân vật nói."
+      icon={<MessageSquareQuote size={20} />}
+      actions={
+        <Button size="sm" icon={<Sparkles size={16} aria-hidden="true" />} onClick={onPreview}>
           Xem thử trên màn hình
-        </button>
-      </div>
+        </Button>
+      }
+    >
+      <div className={styles.bubbleEditor}>
+        <div className={styles.controls}>
+          <Select label="Font chữ" value={style.fontFamily} onChange={(e) => save({ fontFamily: e.currentTarget.value })}>
+            {BUBBLE_FONTS.map((f) => (
+              <option key={f} value={f} style={{ fontFamily: f }}>
+                {f}
+              </option>
+            ))}
+          </Select>
 
-      <div className="bubble-editor">
-        <div className="form-grid">
-          <label className="field">
-            <span className="field-label-text">Font chữ</span>
-            <select value={style.fontFamily} onChange={(e) => save({ fontFamily: e.currentTarget.value })}>
-              {BUBBLE_FONTS.map((f) => (
-                <option key={f} value={f} style={{ fontFamily: f }}>
-                  {f}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Slider label="Cỡ chữ" value={fontSize} min={BUBBLE_FONT_SIZE_MIN} max={BUBBLE_FONT_SIZE_MAX} unit="px" onChange={setFontSize} />
 
-          <div className="field">
-            <div className="field-label">
-              <label htmlFor="bubble-size">Cỡ chữ</label>
-              <output htmlFor="bubble-size" className="value">
-                {fontSize}px
-              </output>
-            </div>
-            <input
-              id="bubble-size"
-              className="full-width"
-              type="range"
-              min={BUBBLE_FONT_SIZE_MIN}
-              max={BUBBLE_FONT_SIZE_MAX}
-              value={fontSize}
-              onChange={(e) => setFontSize(Number(e.currentTarget.value))}
-            />
+          <div className={styles.colors}>
+            <ColorField label="Màu chữ" value={textColor} onChange={setTextColor} />
+            <ColorField label="Màu nền" value={background} onChange={setBackground} />
           </div>
 
-          <div className="color-row">
-            <label className="color-field">
-              <input type="color" value={textColor} onChange={(e) => setTextColor(e.currentTarget.value)} />
-              <span>Màu chữ</span>
-            </label>
-            <label className="color-field">
-              <input type="color" value={background} onChange={(e) => setBackground(e.currentTarget.value)} />
-              <span>Màu nền</span>
-            </label>
-          </div>
+          <Slider
+            label="Thời gian hiện sau khi nói xong"
+            value={duration}
+            min={BUBBLE_DURATION_MIN}
+            max={BUBBLE_DURATION_MAX}
+            unit="giây"
+            onChange={setDuration}
+          />
 
-          <div className="field">
-            <div className="field-label">
-              <label htmlFor="bubble-duration">Thời gian hiện sau khi nói xong</label>
-              <output htmlFor="bubble-duration" className="value">
-                {duration} giây
-              </output>
-            </div>
-            <input
-              id="bubble-duration"
-              className="full-width"
-              type="range"
-              min={BUBBLE_DURATION_MIN}
-              max={BUBBLE_DURATION_MAX}
-              value={duration}
-              onChange={(e) => setDuration(Number(e.currentTarget.value))}
-            />
-          </div>
-
-          <div className="field">
-            <div className="field-label">
-              <label htmlFor="bubble-typing">Tốc độ gõ chữ</label>
-              <output htmlFor="bubble-typing" className="value">
-                {typing === 0 ? 'Hiện ngay' : `${typing} ký tự/giây`}
-              </output>
-            </div>
-            <input
-              id="bubble-typing"
-              className="full-width"
-              type="range"
-              min={0}
-              max={TYPING_SPEED_MAX}
-              step={5}
-              value={typing}
-              onChange={(e) => setTyping(Number(e.currentTarget.value))}
-            />
-          </div>
+          <Slider
+            label="Tốc độ gõ chữ"
+            value={typing}
+            min={0}
+            max={TYPING_SPEED_MAX}
+            step={5}
+            unit="ký tự/giây"
+            hint={typing === 0 ? 'Đang để 0: hiện ngay toàn bộ câu.' : undefined}
+            onChange={setTyping}
+          />
         </div>
 
-        <div className="bubble-preview checker" aria-label="Xem trước bong bóng">
-          <div
-            className="bubble-sample"
-            style={{
-              fontFamily: `"${style.fontFamily}", "Segoe UI", sans-serif`,
-              fontSize,
-              color: textColor,
-              background
-            }}
-          >
-            {PREVIEW_TEXT}
-          </div>
-        </div>
+        <BubblePreview
+          text={PREVIEW_TEXT}
+          fontFamily={style.fontFamily}
+          fontSize={fontSize}
+          textColor={textColor}
+          backgroundColor={background}
+        />
       </div>
-    </section>
+    </Card>
   )
 }

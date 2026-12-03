@@ -78,3 +78,11 @@ export const DIALOGUE_GROUP_LABELS = {
 
 /** Số nhân vật tối đa hiện cùng lúc. */
 export const MAX_SHOWN_CHARACTERS = 5
+
+// ---------- Giao diện cửa sổ Cài đặt ----------
+
+export const THEME_MODES = ['system', 'light', 'dark'] as const
+export const THEME_ACCENTS = ['pink', 'lavender', 'sky', 'mint', 'peach'] as const
+
+/** Màu nền cửa sổ Cài đặt (trùng --bg trong theme/tokens.css, có test kiểm tra) để không chớp trắng khi mở. */
+export const THEME_WINDOW_BACKGROUND = { light: '#fff1f5', dark: '#251b38' } as const

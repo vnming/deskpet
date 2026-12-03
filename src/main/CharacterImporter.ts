@@ -31,6 +31,11 @@ export class CharacterImporter {
     const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options)
     const file = result.filePaths[0]
     if (result.canceled || !file) return { ok: false, canceled: true }
+    return this.importPath(file)
+  }
+
+  /** Import một file theo đường dẫn, gom lỗi thành ImportResult. Dùng cho hộp thoại chọn file và kéo-thả. */
+  async importPath(file: string): Promise<ImportResult> {
     try {
       return { ok: true, character: await this.importFile(file) }
     } catch (err) {

@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react'
 import { characterAssetUrl } from '../../../shared/constants'
 import { sheetBackgroundPosition, sheetBackgroundSize } from '../../../shared/sprite'
-import type { CharacterProfile } from '../../../shared/types'
+import type { Anchor, CharacterProfile } from '../../../shared/types'
+import styles from './SpritePreview.module.css'
 
 interface Props {
   character: Pick<CharacterProfile, 'id' | 'imageFile' | 'flipped' | 'sheet'>
@@ -11,9 +12,11 @@ interface Props {
   label?: string
   /** false = chỉ hiện khung đầu (vd. ảnh thu nhỏ trong danh sách). */
   animate?: boolean
+  /** Vẽ chấm đánh dấu điểm neo (toạ độ chuẩn hoá trên ảnh gốc). */
+  anchor?: Anchor
 }
 
-export function SpritePreview({ character, width, height, label, animate = true }: Props): React.JSX.Element {
+export function SpritePreview({ character, width, height, label, animate = true, anchor }: Props): React.JSX.Element {
   const { sheet } = character
   const [frame, setFrame] = useState(0)
 
@@ -25,18 +28,28 @@ export function SpritePreview({ character, width, height, label, animate = true 
   }, [sheet, animate])
 
   return (
-    <div
-      role="img"
-      aria-label={label}
-      style={{
-        width,
-        height,
-        backgroundImage: `url("${characterAssetUrl(character.id, character.imageFile)}")`,
-        backgroundRepeat: 'no-repeat',
-        backgroundSize: sheetBackgroundSize(sheet),
-        backgroundPosition: sheetBackgroundPosition(sheet, frame),
-        transform: character.flipped ? 'scaleX(-1)' : undefined
-      }}
-    />
+    <div className={styles.box} style={{ width, height }}>
+      <div
+        role="img"
+        aria-label={label}
+        className={styles.image}
+        style={{
+          backgroundImage: `url("${characterAssetUrl(character.id, character.imageFile)}")`,
+          backgroundSize: sheetBackgroundSize(sheet),
+          backgroundPosition: sheetBackgroundPosition(sheet, frame),
+          transform: character.flipped ? 'scaleX(-1)' : undefined
+        }}
+      />
+      {anchor && (
+        <span
+          aria-hidden="true"
+          className={styles.marker}
+          style={{
+            left: `${(character.flipped ? 1 - anchor.x : anchor.x) * 100}%`,
+            top: `${anchor.y * 100}%`
+          }}
+        />
+      )}
+    </div>
   )
 }

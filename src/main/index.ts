@@ -47,7 +47,7 @@ async function bootstrap(): Promise<void> {
   const screens = new ScreenService()
   const autoStart = new AutoStart()
   const trayIcon = resourcePath('tray.png')
-  const settingsWindow = new SettingsWindow(trayIcon)
+  const settingsWindow = new SettingsWindow(trayIcon, () => store.get().settings.themeMode)
   let quitting = false
 
   installAssetProtocol(charactersRoot())

@@ -1,0 +1,23 @@
+.box {
+  position: relative;
+  flex: none;
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  background-repeat: no-repeat;
+}
+
+/* Chấm điểm neo: nơi nhân vật "đứng" trên taskbar/cửa sổ. */
+.marker {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  border: var(--outline-width) solid var(--surface);
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 var(--outline-width) var(--primary-ink);
+  pointer-events: none;
+}

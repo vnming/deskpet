@@ -1,13 +1,18 @@
+import { PawPrint } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { MAX_SHOWN_CHARACTERS } from '../../../shared/constants'
+import type { ImportResult } from '../../../shared/ipc'
 import type { AppConfig } from '../../../shared/types'
 import { CharacterDetail } from '../components/CharacterDetail'
 import { CharacterList } from '../components/CharacterList'
-import { Notice } from '../components/Notice'
+import { DropZone } from '../components/DropZone'
+import { Page } from '../components/layout/Page'
+import { Card, EmptyState, useToast } from '../components/ui'
+import styles from './CharactersPage.module.css'
 
 export function CharactersPage({ config }: { config: AppConfig }): React.JSX.Element {
+  const toast = useToast()
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
 
   // Giữ lựa chọn hợp lệ: mặc định chọn nhân vật đang dùng.
@@ -17,42 +22,77 @@ export function CharactersPage({ config }: { config: AppConfig }): React.JSX.Ele
     }
   }, [config, selectedId])
 
-  async function handleImport(): Promise<void> {
-    setError(null)
+  // Thả file ra ngoài khung thả thì Electron sẽ điều hướng sang file: chặn trong lúc đang ở trang này.
+  useEffect(() => {
+    const block = (event: DragEvent): void => {
+      if (event.dataTransfer && Array.from(event.dataTransfer.types).includes('Files')) event.preventDefault()
+    }
+    window.addEventListener('dragover', block)
+    window.addEventListener('drop', block)
+    return () => {
+      window.removeEventListener('dragover', block)
+      window.removeEventListener('drop', block)
+    }
+  }, [])
+
+  function finishImport(result: ImportResult): void {
+    if (result.ok) {
+      setSelectedId(result.character.id)
+      toast.show(`Đã thêm "${result.character.name}".`, 'success')
+    } else if (!result.canceled) {
+      toast.show(result.error, 'danger')
+    }
+  }
+
+  async function runImport(task: () => Promise<ImportResult>): Promise<void> {
     setImporting(true)
     try {
-      const result = await window.settingsApi.importCharacter()
-      if (result.ok) setSelectedId(result.character.id)
-      else if (!result.canceled) setError(result.error)
+      finishImport(await task())
     } catch {
-      setError('Import thất bại. Thử lại với ảnh khác.')
+      toast.show('Import thất bại. Thử lại với ảnh khác.', 'danger')
     } finally {
       setImporting(false)
     }
   }
 
+  const pick = (): Promise<void> => runImport(() => window.settingsApi.importCharacter())
+  const dropFile = (file: File): Promise<void> => runImport(() => window.settingsApi.importCharacterFile(file))
+  const dropZone = (compact: boolean): React.JSX.Element => (
+    <DropZone
+      compact={compact}
+      busy={importing}
+      onPick={() => void pick()}
+      onFile={(file) => void dropFile(file)}
+      onReject={(message) => toast.show(message, 'warning')}
+    />
+  )
+
   const selected = config.characters.find((c) => c.id === selectedId) ?? null
 
   return (
-    <>
-      <header className="page-header">
-        <h2>Nhân vật</h2>
-        <p className="muted">Import ảnh PNG, WebP hoặc GIF có nền trong suốt, rồi chỉnh cỡ và hướng.</p>
-      </header>
-      {error && <Notice message={error} onClose={() => setError(null)} />}
-      <div className="characters-page">
-        <section className="card list-card">
-          <CharacterList
-            characters={config.characters}
-            shownIds={config.shownCharacterIds}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            onImport={() => void handleImport()}
-            importing={importing}
-          />
-        </section>
-        <div>
-          {selected ? (
+    <Page title="Nhân vật" description="Thả ảnh PNG, WebP hoặc GIF có nền trong suốt, rồi chỉnh cỡ, hướng và điểm neo.">
+      {config.characters.length === 0 ? (
+        <EmptyState
+          title="Chưa có nhân vật"
+          description="Import một ảnh có nền trong suốt để bắt đầu."
+          action={<div className={styles.emptyDrop}>{dropZone(false)}</div>}
+        />
+      ) : (
+        <div className={styles.layout}>
+          <aside className={styles.column}>
+            <Card className={styles.listCard} title="Danh sách" icon={<PawPrint size={20} />}>
+              <div className={styles.scroll}>
+                <CharacterList
+                  characters={config.characters}
+                  shownIds={config.shownCharacterIds}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                />
+              </div>
+              {dropZone(true)}
+            </Card>
+          </aside>
+          {selected && (
             <CharacterDetail
               key={selected.id}
               character={selected}
@@ -60,19 +100,10 @@ export function CharactersPage({ config }: { config: AppConfig }): React.JSX.Ele
               isPrimary={config.shownCharacterIds[0] === selected.id}
               canShowMore={config.shownCharacterIds.length < MAX_SHOWN_CHARACTERS}
               petVisible={config.settings.petVisible}
-              onError={setError}
             />
-          ) : (
-            <section className="card empty">
-              <h3>Chưa có nhân vật</h3>
-              <p>Import một ảnh có nền trong suốt để bắt đầu.</p>
-              <button type="button" className="button primary" onClick={() => void handleImport()} disabled={importing}>
-                Import ảnh…
-              </button>
-            </section>
           )}
         </div>
-      </div>
-    </>
+      )}
+    </Page>
   )
 }

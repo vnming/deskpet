@@ -1,0 +1,103 @@
+import { Bell, Pencil } from 'lucide-react'
+import { useState } from 'react'
+import type { ReminderInput } from '../../../../shared/types'
+import { Button, Card, Switch, TextInput, Toast } from '../ui'
+import { Segmented } from './Segmented'
+import { WEEKDAYS } from './reminderUtils'
+import styles from './ReminderForm.module.css'
+
+interface Props {
+  initial: ReminderInput
+  isNew: boolean
+  onSave(input: ReminderInput): void
+  onCancel(): void
+}
+
+const REPEAT_OPTIONS = [
+  { value: 'once', label: 'Một lần' },
+  { value: 'daily', label: 'Hằng ngày' },
+  { value: 'weekly', label: 'Hằng tuần' }
+] as const
+
+/** Form tạo/sửa lịch nhắc, hiện thẳng trong trang (không dùng hộp thoại) để vừa cửa sổ thấp. */
+export function ReminderForm({ initial, isNew, onSave, onCancel }: Props): React.JSX.Element {
+  const [input, setInput] = useState(initial)
+  const set = (patch: Partial<ReminderInput>): void => setInput((prev) => ({ ...prev, ...patch }))
+
+  const problems: string[] = []
+  if (!input.text.trim()) problems.push('Nhập nội dung lời nhắc.')
+  if (!/^\d{2}:\d{2}$/.test(input.time)) problems.push('Chọn giờ nhắc.')
+  if (input.repeat === 'weekly' && input.weekdays.length === 0) problems.push('Chọn ít nhất một ngày trong tuần.')
+  if (input.repeat === 'once') {
+    const at = new Date(`${input.date}T${input.time}`).getTime()
+    if (!Number.isFinite(at)) problems.push('Chọn ngày nhắc.')
+    else if (at <= Date.now()) problems.push('Thời điểm nhắc đã qua.')
+  }
+
+  function toggleDay(day: number): void {
+    set({ weekdays: input.weekdays.includes(day) ? input.weekdays.filter((d) => d !== day) : [...input.weekdays, day] })
+  }
+
+  return (
+    <Card
+      title={isNew ? 'Thêm lời nhắc' : 'Sửa lời nhắc'}
+      icon={isNew ? <Bell size={20} /> : <Pencil size={20} />}
+      tone="primary"
+    >
+      <form
+        className={styles.form}
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (problems.length === 0) onSave({ ...input, text: input.text.trim() })
+        }}
+      >
+        <TextInput
+          label="Nhân vật sẽ nói"
+          value={input.text}
+          maxLength={300}
+          autoFocus
+          placeholder="Ví dụ: Đến giờ họp nhóm rồi!"
+          onChange={(e) => set({ text: e.currentTarget.value })}
+        />
+
+        <Segmented label="Lặp lại" options={REPEAT_OPTIONS} value={input.repeat} onChange={(repeat) => set({ repeat })} />
+
+        <div className={styles.row}>
+          {input.repeat === 'once' && (
+            <TextInput label="Ngày" type="date" value={input.date} onChange={(e) => set({ date: e.currentTarget.value })} />
+          )}
+          <TextInput label="Giờ" type="time" value={input.time} onChange={(e) => set({ time: e.currentTarget.value })} />
+        </div>
+
+        {input.repeat === 'weekly' && (
+          <div className={styles.weekdays}>
+            <span className={styles.groupLabel} id="weekday-label">
+              Các ngày trong tuần
+            </span>
+            <div className={styles.chips} role="group" aria-labelledby="weekday-label">
+              {WEEKDAYS.map((d) => (
+                <Button key={d.value} size="sm" pressed={input.weekdays.includes(d.value)} onClick={() => toggleDay(d.value)}>
+                  {d.short}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className={styles.row}>
+          <Switch checked={input.sound} onChange={(sound) => set({ sound })} label="Phát âm thanh" />
+          <Switch checked={input.notify} onChange={(notify) => set({ notify })} label="Hiện thông báo Windows" />
+        </div>
+
+        {problems.length > 0 && input.text.trim() !== '' && <Toast tone="warning" message={problems[0]} />}
+
+        <div className={styles.actions}>
+          <Button onClick={onCancel}>Huỷ</Button>
+          <Button type="submit" variant="primary" disabled={problems.length > 0}>
+            {isNew ? 'Thêm lời nhắc' : 'Lưu thay đổi'}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  )
+}

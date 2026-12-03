@@ -1,4 +1,5 @@
 // Kiểu dữ liệu dùng chung: hồ sơ nhân vật, cài đặt, cấu hình.
+import type { THEME_ACCENTS, THEME_MODES } from './constants'
 
 export interface Point {
   x: number
@@ -102,7 +103,14 @@ export interface Reminder {
 /** Các trường của lời nhắc mà Settings được phép sửa. */
 export type ReminderInput = Pick<Reminder, 'text' | 'enabled' | 'repeat' | 'date' | 'time' | 'weekdays' | 'sound' | 'notify'>
 
+export type ThemeMode = (typeof THEME_MODES)[number]
+export type ThemeAccent = (typeof THEME_ACCENTS)[number]
+
 export interface AppSettings {
+  /** Giao diện cửa sổ Cài đặt: sáng, tối hoặc theo Windows. */
+  themeMode: ThemeMode
+  /** Màu chủ đạo của giao diện (preset pastel). */
+  themeAccent: ThemeAccent
   autoStart: boolean
   petVisible: boolean
   /** Cho phép nhân vật tự đi lang thang. */

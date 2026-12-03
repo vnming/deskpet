@@ -1,0 +1,68 @@
+.anchor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, var(--tap-target));
+  grid-auto-rows: var(--tap-target);
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: var(--outline-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+}
+
+.cell {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: var(--outline-width) solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+
+.cell::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border);
+  transition:
+    width var(--duration-fast) var(--ease),
+    height var(--duration-fast) var(--ease),
+    background-color var(--duration-fast) var(--ease);
+}
+
+.cell:hover::after {
+  width: 16px;
+  height: 16px;
+  background: var(--primary-ink);
+}
+
+.checked,
+.checked:hover {
+  border-color: var(--outline);
+  background: var(--primary);
+}
+
+.checked::after,
+.checked:hover::after {
+  width: 14px;
+  height: 14px;
+  background: var(--on-primary);
+}
+
+.note {
+  flex: 1;
+  min-width: 160px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

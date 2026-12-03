@@ -34,6 +34,8 @@ export const IPC = {
   settingsGetAppInfo: 'settings:get-app-info',
   settingsGetLedgeStatus: 'settings:get-ledge-status',
   settingsImportCharacter: 'settings:import-character',
+  settingsImportCharacterPath: 'settings:import-character-path',
+  settingsWindowControl: 'settings:window-control',
   settingsRemoveCharacter: 'settings:remove-character',
   settingsSetShown: 'settings:set-shown',
   settingsMakePrimary: 'settings:make-primary',
@@ -56,6 +58,8 @@ export interface InvokeMap {
   [IPC.settingsGetAppInfo]: { req: void; res: AppInfo }
   [IPC.settingsGetLedgeStatus]: { req: void; res: LedgeStatus }
   [IPC.settingsImportCharacter]: { req: void; res: ImportResult }
+  /** Import từ file được kéo-thả vào Settings (đường dẫn lấy bằng webUtils.getPathForFile ở preload). */
+  [IPC.settingsImportCharacterPath]: { req: { path: string }; res: ImportResult }
   [IPC.settingsRemoveCharacter]: { req: { id: string }; res: void }
   /** Trả về false nếu đã đủ số nhân vật hiện tối đa. */
   [IPC.settingsSetShown]: { req: { id: string; shown: boolean }; res: boolean }
@@ -78,6 +82,7 @@ export interface SendMap {
   [IPC.petBubbleReady]: { id: number; width: number; height: number }
   [IPC.petBubbleClosed]: { id: number; reason: BubbleCloseReason }
   [IPC.settingsPreviewScale]: { id: string; scale: number }
+  [IPC.settingsWindowControl]: { action: 'minimize' | 'close' }
 }
 
 /** Sự kiện main -> renderer (webContents.send / ipcRenderer.on). */
