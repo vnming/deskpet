@@ -135,6 +135,7 @@ const CharacterSchema = z.object({
   id: z.string().min(1),
   name: z.string().catch('Nhân vật'),
   imageFile: z.string().min(1),
+  originalImageFile: z.string().min(1).nullable().catch(null),
   naturalWidth: z.number().int().positive(),
   naturalHeight: z.number().int().positive(),
   scale: z.number().catch(1).transform(clampScale),

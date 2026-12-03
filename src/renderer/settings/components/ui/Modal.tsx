@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Button } from './Button'
 import { IconButton } from './IconButton'
 import styles from './Modal.module.css'
+import { cx } from './cx'
 
 interface ModalProps {
   open: boolean
@@ -10,11 +11,13 @@ interface ModalProps {
   onClose(): void
   /** Hàng nút ở cuối hộp thoại. */
   actions?: ReactNode
+  /** 'lg' cho hộp thoại có ảnh xem trước. */
+  size?: 'md' | 'lg'
   children?: ReactNode
 }
 
 /** Hộp thoại dựa trên <dialog> gốc: tự khoá focus bên trong, Esc để đóng, bấm nền để đóng. */
-export function Modal({ open, title, onClose, actions, children }: ModalProps): React.JSX.Element {
+export function Modal({ open, title, onClose, actions, size = 'md', children }: ModalProps): React.JSX.Element {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -28,7 +31,7 @@ export function Modal({ open, title, onClose, actions, children }: ModalProps): 
   return (
     <dialog
       ref={ref}
-      className={styles.dialog}
+      className={cx(styles.dialog, size === 'lg' && styles.lg)}
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={(e) => {

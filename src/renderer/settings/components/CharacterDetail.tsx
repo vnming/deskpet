@@ -1,15 +1,16 @@
-import { FlipHorizontal2, Star, Trash2 } from 'lucide-react'
+import { Eraser, FlipHorizontal2, RotateCcw, Star, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { MAX_SHOWN_CHARACTERS } from '../../../shared/constants'
 import { frameSize } from '../../../shared/sprite'
 import type { CharacterPatch, CharacterProfile } from '../../../shared/types'
 import { AnchorGrid } from './AnchorGrid'
+import { BackgroundRemover, isGif, useHasBackground } from './BackgroundRemover'
 import { AnimationSettings } from './AnimationSettings'
 import checker from './checker.module.css'
 import styles from './CharacterDetail.module.css'
 import { SizeSlider } from './SizeSlider'
 import { SpritePreview } from './SpritePreview'
-import { Button, Card, ConfirmDialog, Switch, Tag, TextInput, cx, useToast } from './ui'
+import { Button, Card, ConfirmDialog, Switch, Tag, TextInput, Toast, cx, useToast } from './ui'
 
 /** Cạnh ngắn của vùng nội dung (không gồm padding) của phần tử, cập nhật khi đổi cỡ. */
 function useContentSize(ref: React.RefObject<HTMLElement | null>): number {
@@ -42,6 +43,9 @@ export function CharacterDetail({ character, isShown, isPrimary, canShowMore, pe
   const [name, setName] = useState(character.name)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const previewRef = useRef<HTMLDivElement>(null)
+  const [removingBg, setRemovingBg] = useState(false)
+  const hasBackground = useHasBackground(character)
+  const gif = isGif(character)
   const box = useContentSize(previewRef)
 
   async function update(patch: CharacterPatch): Promise<void> {
@@ -65,6 +69,11 @@ export function CharacterDetail({ character, isShown, isPrimary, canShowMore, pe
     const trimmed = name.trim()
     if (!trimmed) setName(character.name)
     else if (trimmed !== character.name) void update({ name: trimmed })
+  }
+
+  async function restoreOriginal(): Promise<void> {
+    const result = await window.settingsApi.restoreOriginalImage(character.id)
+    toast.show(result.ok ? 'Đã khôi phục ảnh gốc.' : result.error, result.ok ? 'success' : 'danger')
   }
 
   async function remove(): Promise<void> {
@@ -131,6 +140,30 @@ export function CharacterDetail({ character, isShown, isPrimary, canShowMore, pe
               }}
             />
 
+            <div className={styles.group}>
+              <span className={styles.groupLabel}>Nền ảnh</span>
+              {hasBackground && !character.originalImageFile && (
+                <Toast tone="info" message="Ảnh này còn nền. Bấm “Bỏ nền” để cắt nền thành PNG trong suốt." />
+              )}
+              <div className={styles.buttonRow}>
+                <Button
+                  size="sm"
+                  variant={hasBackground && !character.originalImageFile ? 'primary' : 'secondary'}
+                  icon={<Eraser size={16} aria-hidden="true" />}
+                  disabled={gif}
+                  onClick={() => setRemovingBg(true)}
+                >
+                  {character.originalImageFile ? 'Bỏ nền lại' : 'Bỏ nền'}
+                </Button>
+                {character.originalImageFile && (
+                  <Button size="sm" icon={<RotateCcw size={16} aria-hidden="true" />} onClick={() => void restoreOriginal()}>
+                    Khôi phục ảnh gốc
+                  </Button>
+                )}
+              </div>
+              {gif && <span className={styles.hint}>Ảnh GIF động chưa hỗ trợ bỏ nền.</span>}
+            </div>
+
             <SizeSlider character={character} onCommit={(scale) => void update({ scale })} />
 
             <div className={styles.group}>
@@ -192,6 +225,8 @@ export function CharacterDetail({ character, isShown, isPrimary, canShowMore, pe
           </div>
         </div>
       </div>
+
+      {removingBg && <BackgroundRemover character={character} open onClose={() => setRemovingBg(false)} />}
 
       <ConfirmDialog
         open={confirmRemove}

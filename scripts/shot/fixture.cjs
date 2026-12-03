@@ -71,6 +71,29 @@ function makeSheetPng() {
   return { png: encodePng(width, size, rgba), width, height: size, frame: size, frames }
 }
 
+/** Nhân vật tròn có viền đậm trên nền xanh nhạt hơi nhiễu (giống ảnh JPEG/ảnh chụp lại), để thử "Bỏ nền". */
+function makeBackgroundPng() {
+  const size = 160
+  const rgba = Buffer.alloc(size * size * 4)
+  let seed = 7
+  const noise = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) % 7) - 3
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4
+      const d = Math.hypot(x - 80, y - 88)
+      let c = [200 + noise(), 235 + noise(), 210 + noise()]
+      if (d < 54) c = [60, 40, 50]
+      if (d < 50) c = [250, 170, 90]
+      if (Math.hypot(x - 64, y - 80) < 6 || Math.hypot(x - 96, y - 80) < 6) c = [60, 40, 50]
+      rgba[i] = c[0]
+      rgba[i + 1] = c[1]
+      rgba[i + 2] = c[2]
+      rgba[i + 3] = 255
+    }
+  }
+  return { png: encodePng(size, size, rgba), width: size, height: size }
+}
+
 function pngSize(file) {
   const buf = readFileSync(file)
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) }
@@ -90,12 +113,15 @@ function createFixture(rootDir, tmpDir) {
   const sheet = makeSheetPng()
   const sheetPath = join(tmpDir, 'sheet.png')
   writeFileSync(sheetPath, sheet.png)
+  const withBg = makeBackgroundPng()
+  writeFileSync(join(tmpDir, 'withbg.png'), withBg.png)
 
   const now = Date.now()
   const character = (id, name, imageFile, extra) => ({
     id,
     name,
     imageFile,
+    originalImageFile: null,
     naturalWidth: pet.width,
     naturalHeight: pet.height,
     scale: 1,
@@ -110,6 +136,7 @@ function createFixture(rootDir, tmpDir) {
 
   const characters = [
     character('cat', 'Mèo Cam', 'sprite.png'),
+    character('ball', 'Bé Cam Có Nền', 'withbg.png', { naturalWidth: withBg.width, naturalHeight: withBg.height }),
     character('bun', 'Bánh Bao', 'sheet.png', {
       naturalWidth: sheet.width,
       naturalHeight: sheet.height,

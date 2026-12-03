@@ -1,5 +1,5 @@
 // API mà preload expose ra renderer qua contextBridge.
-import type { AppInfo, ImportResult, PetEffect, PetInput, PreviewSpeech } from './ipc'
+import type { AppInfo, ImageEditResult, ImportResult, PetEffect, PetInput, PreviewSpeech } from './ipc'
 import type {
   AppConfig,
   AppSettings,
@@ -37,6 +37,9 @@ export interface SettingsApi {
   importCharacter(): Promise<ImportResult>
   /** Import file ảnh được kéo-thả vào cửa sổ. */
   importCharacterFile(file: File): Promise<ImportResult>
+  /** Lưu ảnh PNG đã bỏ nền làm ảnh của nhân vật (giữ ảnh gốc để khôi phục). */
+  saveProcessedImage(id: string, png: Uint8Array): Promise<ImageEditResult>
+  restoreOriginalImage(id: string): Promise<ImageEditResult>
   removeCharacter(id: string): Promise<void>
   setShown(id: string, shown: boolean): Promise<boolean>
   makePrimary(id: string): Promise<void>

@@ -15,6 +15,7 @@ function makeCharacter(overrides: Partial<CharacterProfile> = {}): CharacterProf
     id: 'cat',
     name: 'Mèo Cam',
     imageFile: 'sprite.png',
+    originalImageFile: null,
     naturalWidth: 192,
     naturalHeight: 192,
     scale: 1,

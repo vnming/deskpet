@@ -118,7 +118,8 @@ async function main() {
   const sheetFile = join(tmpDir, 'sheet.png')
   protocol.handle(ASSET_SCHEME, (request) => {
     const url = new URL(request.url)
-    const file = decodeURIComponent(url.pathname).endsWith('sheet.png') ? sheetFile : petFile
+    const path = decodeURIComponent(url.pathname)
+    const file = path.endsWith('sheet.png') ? sheetFile : path.endsWith('withbg.png') ? join(tmpDir, 'withbg.png') : petFile
     return net.fetch(pathToFileURL(file).toString()).then((res) => {
       const headers = new Headers(res.headers)
       headers.set('Access-Control-Allow-Origin', '*')

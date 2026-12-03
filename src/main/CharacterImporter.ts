@@ -18,6 +18,9 @@ const TYPE_TO_EXT: Record<string, (typeof IMPORT_EXTENSIONS)[number]> = {
 
 export class ImportError extends Error {}
 
+/** Ảnh RGBA đã bỏ nền có thể lớn hơn file gốc nhiều (4096×4096 PNG). */
+const PROCESSED_MAX_BYTES = 80 * 1024 * 1024
+
 export class CharacterImporter {
   constructor(private readonly root: string) {}
 
@@ -82,6 +85,7 @@ export class CharacterImporter {
       id,
       name: (name ?? basename(sourcePath, extname(sourcePath))).trim().slice(0, 60) || 'Nhân vật',
       imageFile,
+      originalImageFile: null,
       naturalWidth: width,
       naturalHeight: height,
       scale,
@@ -92,6 +96,42 @@ export class CharacterImporter {
       dialogue: structuredClone(DEFAULT_DIALOGUE),
       sheet: null
     }
+  }
+
+  /**
+   * Lưu ảnh PNG đã bỏ nền (renderer xử lý) làm ảnh đang dùng, giữ ảnh gốc để khôi phục.
+   * Ảnh phải là PNG đúng kích thước ảnh gốc; tên file mới mỗi lần để cửa sổ nhân vật không dùng ảnh cũ trong cache.
+   */
+  async saveProcessedImage(
+    profile: CharacterProfile,
+    png: Uint8Array
+  ): Promise<{ imageFile: string; originalImageFile: string }> {
+    const original = profile.originalImageFile ?? profile.imageFile
+    if (extname(original).toLowerCase() === '.gif') throw new ImportError('Ảnh GIF động chưa hỗ trợ bỏ nền.')
+    if (png.byteLength > PROCESSED_MAX_BYTES) throw new ImportError('Ảnh sau khi bỏ nền quá lớn.')
+    let dims: ReturnType<typeof imageSize>
+    try {
+      dims = imageSize(png)
+    } catch {
+      throw new ImportError('Ảnh sau khi bỏ nền không hợp lệ.')
+    }
+    if (dims.type !== 'png' || dims.width !== profile.naturalWidth || dims.height !== profile.naturalHeight) {
+      throw new ImportError('Ảnh sau khi bỏ nền không khớp kích thước ảnh gốc.')
+    }
+
+    const dir = this.characterDir(profile.id)
+    const imageFile = `nobg-${Date.now()}.png`
+    await writeFile(join(dir, imageFile), png)
+    if (profile.imageFile !== original) await rm(join(dir, basename(profile.imageFile)), { force: true })
+    return { imageFile, originalImageFile: original }
+  }
+
+  /** Quay về ảnh gốc lúc import, xoá bản đã bỏ nền. */
+  async restoreOriginal(profile: CharacterProfile): Promise<{ imageFile: string; originalImageFile: null }> {
+    const original = profile.originalImageFile
+    if (!original) throw new ImportError('Nhân vật đang dùng ảnh gốc.')
+    if (profile.imageFile !== original) await rm(join(this.characterDir(profile.id), basename(profile.imageFile)), { force: true })
+    return { imageFile: original, originalImageFile: null }
   }
 
   async removeFiles(id: string): Promise<void> {

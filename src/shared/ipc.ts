@@ -35,6 +35,8 @@ export const IPC = {
   settingsGetLedgeStatus: 'settings:get-ledge-status',
   settingsImportCharacter: 'settings:import-character',
   settingsImportCharacterPath: 'settings:import-character-path',
+  settingsSaveProcessedImage: 'settings:save-processed-image',
+  settingsRestoreOriginalImage: 'settings:restore-original-image',
   settingsRemoveCharacter: 'settings:remove-character',
   settingsSetShown: 'settings:set-shown',
   settingsMakePrimary: 'settings:make-primary',
@@ -59,6 +61,9 @@ export interface InvokeMap {
   [IPC.settingsImportCharacter]: { req: void; res: ImportResult }
   /** Import từ file được kéo-thả vào Settings (đường dẫn lấy bằng webUtils.getPathForFile ở preload). */
   [IPC.settingsImportCharacterPath]: { req: { path: string }; res: ImportResult }
+  /** Lưu ảnh PNG đã bỏ nền (cùng kích thước ảnh gốc) làm ảnh đang dùng của nhân vật. */
+  [IPC.settingsSaveProcessedImage]: { req: { id: string; png: Uint8Array }; res: ImageEditResult }
+  [IPC.settingsRestoreOriginalImage]: { req: { id: string }; res: ImageEditResult }
   [IPC.settingsRemoveCharacter]: { req: { id: string }; res: void }
   /** Trả về false nếu đã đủ số nhân vật hiện tối đa. */
   [IPC.settingsSetShown]: { req: { id: string; shown: boolean }; res: boolean }
@@ -119,6 +124,8 @@ export type ImportResult =
   | { ok: true; character: CharacterProfile }
   | { ok: false; canceled: true }
   | { ok: false; canceled: false; error: string }
+
+export type ImageEditResult = { ok: true; character: CharacterProfile } | { ok: false; error: string }
 
 export type InvokeChannel = keyof InvokeMap
 export type SendChannel = keyof SendMap

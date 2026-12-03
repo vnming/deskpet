@@ -107,6 +107,18 @@ export class ConfigStore {
     return structuredClone(parsed)
   }
 
+  /** Đổi file ảnh đang dùng (bỏ nền / khôi phục ảnh gốc). */
+  setCharacterImage(id: string, imageFile: string, originalImageFile: string | null): CharacterProfile {
+    const index = this.config.characters.findIndex((c) => c.id === id)
+    const current = this.config.characters[index]
+    if (!current) throw new Error(`Không tìm thấy nhân vật ${id}`)
+    const next: CharacterProfile = { ...current, imageFile, originalImageFile }
+    this.mutate((cfg) => {
+      cfg.characters[index] = next
+    })
+    return structuredClone(next)
+  }
+
   /** Lưu vị trí điểm neo trên màn hình (DIP). Dùng khi kéo thả / đi lang thang. */
   setCharacterPosition(id: string, position: Point | null): void {
     const index = this.config.characters.findIndex((c) => c.id === id)

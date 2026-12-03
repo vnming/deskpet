@@ -31,6 +31,8 @@ const api = {
   getLedgeStatus: async () => clone(fixture.ledge),
   importCharacter: async () => ({ ok: false, canceled: true }),
   importCharacterFile: async () => ({ ok: false, canceled: true }),
+  saveProcessedImage: async () => ({ ok: false, error: 'mock' }),
+  restoreOriginalImage: async () => ({ ok: false, error: 'mock' }),
   removeCharacter: async (id) => {
     config.characters = config.characters.filter((c) => c.id !== id)
     config.shownCharacterIds = config.shownCharacterIds.filter((s) => s !== id)

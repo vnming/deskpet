@@ -29,6 +29,8 @@ export interface CharacterProfile {
   name: string
   /** Tên file ảnh nằm trong userData/characters/<id>/ */
   imageFile: string
+  /** Ảnh gốc lúc import, giữ lại khi ảnh đang dùng là bản đã bỏ nền (để khôi phục). null = đang dùng ảnh gốc. */
+  originalImageFile: string | null
   naturalWidth: number
   naturalHeight: number
   /** Tỉ lệ hiển thị, 0.1–3. */

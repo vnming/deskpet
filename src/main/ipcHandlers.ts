@@ -5,9 +5,9 @@ import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { THEME_ACCENTS, THEME_MODES } from '../shared/constants'
-import { IPC, type AppInfo, type InvokeChannel, type InvokeMap, type SendChannel, type SendMap } from '../shared/ipc'
-import type { AppSettings, LedgeStatus, SettingsPatch } from '../shared/types'
-import type { CharacterImporter } from './CharacterImporter'
+import { IPC, type AppInfo, type ImageEditResult, type InvokeChannel, type InvokeMap, type SendChannel, type SendMap } from '../shared/ipc'
+import type { AppSettings, CharacterProfile, LedgeStatus, SettingsPatch } from '../shared/types'
+import { ImportError, type CharacterImporter } from './CharacterImporter'
 import type { ConfigStore } from './ConfigStore'
 import type { PetManager } from './PetManager'
 import type { ReminderService } from './ReminderService'
@@ -52,6 +52,10 @@ function on<C extends SendChannel>(
 }
 
 const IdReq = z.object({ id: z.string().min(1).max(100) })
+const SaveImageReq = z.object({
+  id: z.string().min(1).max(100),
+  png: z.custom<Uint8Array>((v) => v instanceof Uint8Array, 'png phải là Uint8Array')
+})
 const DialogueLines = z.array(z.string().max(1000)).max(200)
 const PatchReq = z.object({
   id: z.string().min(1).max(100),
@@ -198,6 +202,30 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     if (result.ok) store.addCharacter(result.character, true)
     return result
   })
+
+  const editImage = async (
+    id: string,
+    task: (profile: CharacterProfile) => Promise<{ imageFile: string; originalImageFile: string | null }>
+  ): Promise<ImageEditResult> => {
+    const profile = store.get().characters.find((c) => c.id === id)
+    if (!profile) return { ok: false, error: 'Không tìm thấy nhân vật.' }
+    try {
+      const { imageFile, originalImageFile } = await task(profile)
+      return { ok: true, character: store.setCharacterImage(id, imageFile, originalImageFile) }
+    } catch (err) {
+      if (!(err instanceof ImportError)) console.error('[image]', err)
+      return { ok: false, error: err instanceof ImportError ? err.message : 'Không lưu được ảnh.' }
+    }
+  }
+
+  handle(IPC.settingsSaveProcessedImage, fromSettings, (req) => {
+    const { id, png } = SaveImageReq.parse(req)
+    return editImage(id, (profile) => importer.saveProcessedImage(profile, png))
+  })
+
+  handle(IPC.settingsRestoreOriginalImage, fromSettings, (req) =>
+    editImage(IdReq.parse(req).id, (profile) => importer.restoreOriginal(profile))
+  )
 
   handle(IPC.settingsRemoveCharacter, fromSettings, async (req) => {
     await deps.removeCharacter(IdReq.parse(req).id)

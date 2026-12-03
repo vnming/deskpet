@@ -14,6 +14,8 @@ const api: SettingsApi = {
     if (!path) return { ok: false, canceled: false, error: 'Không đọc được đường dẫn file đã thả.' }
     return invoke(IPC.settingsImportCharacterPath, { path })
   },
+  saveProcessedImage: (id, png) => invoke(IPC.settingsSaveProcessedImage, { id, png }),
+  restoreOriginalImage: (id) => invoke(IPC.settingsRestoreOriginalImage, { id }),
   removeCharacter: (id) => invoke(IPC.settingsRemoveCharacter, { id }),
   setShown: (id, shown) => invoke(IPC.settingsSetShown, { id, shown }),
   makePrimary: (id) => invoke(IPC.settingsMakePrimary, { id }),
