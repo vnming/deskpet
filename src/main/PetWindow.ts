@@ -17,7 +17,8 @@ import type {
   Point,
   SpeechRequest
 } from '../shared/types'
-import { PetBehavior, type BehaviorEffect, type World } from './behavior/PetBehavior'
+import { PetBehavior, type BehaviorEffect, type Surface, type World } from './behavior/PetBehavior'
+import { ledgesForWorld } from './ledges'
 import { boundsForFoot, defaultFoot, placeBubble, worldFor, type Rect, type Size } from './petLayout'
 import { loadRendererPage, preloadPath } from './paths'
 import type { ScreenService } from './ScreenService'
@@ -82,6 +83,8 @@ export class PetWindow {
   private isSuppressed = false
   /** Màn hình của lần setBounds trước: đổi màn hình (có thể khác DPI) thì đặt bounds hai lần. */
   private lastDisplayId: number | null = null
+  /** Gờ mép trên các cửa sổ khác (rỗng nếu tính năng tắt). */
+  private ledges: Surface[] = []
 
   constructor(
     profile: CharacterProfile,
@@ -167,7 +170,8 @@ export class PetWindow {
       flipped: this.displayFlipped(),
       state: this.behavior.state,
       bubbleStyle: this.settings.bubble,
-      soundVolume: this.settings.soundVolume
+      soundVolume: this.settings.soundVolume,
+      sheet: this.profile.sheet
     }
   }
 
@@ -486,7 +490,18 @@ export class PetWindow {
 
   private world(): World {
     const area = this.screens.getWorkAreaNear(this.behavior.foot)
-    return worldFor(this.layoutProfile(), area, this.scale())
+    const base = worldFor(this.layoutProfile(), area, this.scale())
+    return this.ledges.length > 0 ? { ...base, surfaces: ledgesForWorld(this.ledges, base) } : base
+  }
+
+  /** Gờ cửa sổ mới (cửa sổ di chuyển/đóng/mở): tick ngay nếu đang đứng trên gờ để đi theo hoặc rơi xuống. */
+  setLedges(ledges: Surface[]): void {
+    this.ledges = ledges
+    if (this.behavior.standingOnLedge || this.behavior.state === 'fall') this.kick()
+  }
+
+  get standingOnLedge(): boolean {
+    return this.behavior.standingOnLedge
   }
 
   private spriteRect(): Rect {

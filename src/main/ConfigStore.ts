@@ -97,6 +97,7 @@ export class ConfigStore {
     if (patch.flipped !== undefined) next.flipped = patch.flipped
     if (patch.anchor !== undefined) next.anchor = { ...patch.anchor }
     if (patch.dialogue !== undefined) next.dialogue = { ...current.dialogue, ...patch.dialogue }
+    if (patch.sheet !== undefined) next.sheet = patch.sheet ? { ...patch.sheet } : null
 
     const parsed = parseCharacter(next)
     if (!parsed) throw new Error('Dữ liệu cập nhật không hợp lệ')

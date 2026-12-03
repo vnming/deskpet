@@ -986,3 +986,15 @@ textarea {
   background: var(--surface-2);
   color: var(--text-muted);
 }
+
+/* ===================== Phase 5 ===================== */
+.sheet-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.segmented button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

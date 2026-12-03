@@ -84,7 +84,8 @@ export class CharacterImporter {
       anchor: { ...DEFAULT_ANCHOR },
       position: null,
       createdAt: Date.now(),
-      dialogue: structuredClone(DEFAULT_DIALOGUE)
+      dialogue: structuredClone(DEFAULT_DIALOGUE),
+      sheet: null
     }
   }
 

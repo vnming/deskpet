@@ -72,7 +72,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pomodoro: { ...DEFAULT_POMODORO },
   doNotDisturbUntil: null,
   lastMorningGreeting: null,
-  autoHideFullscreen: true
+  autoHideFullscreen: true,
+  walkOnWindows: false
 }
 
 const unit = z.number().min(0).max(1)
@@ -114,6 +115,17 @@ const DialogueSchema = z
   })
   .catch(structuredClone(DEFAULT_DIALOGUE))
 
+const SheetSchema = z
+  .object({
+    columns: z.number().int().min(1).max(64),
+    rows: z.number().int().min(1).max(64),
+    frameCount: z.number().int().min(1),
+    fps: z.number().min(1).max(60)
+  })
+  .transform((s) => ({ ...s, frameCount: Math.min(s.frameCount, s.columns * s.rows) }))
+  .nullable()
+  .catch(null)
+
 const CharacterSchema = z.object({
   id: z.string().min(1),
   name: z.string().catch('Nhân vật'),
@@ -125,7 +137,8 @@ const CharacterSchema = z.object({
   anchor: z.object({ x: unit, y: unit }).catch({ ...DEFAULT_ANCHOR }),
   position: PointSchema.nullable().catch(null),
   createdAt: z.number().catch(0),
-  dialogue: DialogueSchema
+  dialogue: DialogueSchema,
+  sheet: SheetSchema
 })
 
 const BubbleSchema = z
@@ -165,7 +178,8 @@ const SettingsSchema = z
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .nullable()
       .catch(null),
-    autoHideFullscreen: z.boolean().catch(DEFAULT_SETTINGS.autoHideFullscreen)
+    autoHideFullscreen: z.boolean().catch(DEFAULT_SETTINGS.autoHideFullscreen),
+    walkOnWindows: z.boolean().catch(DEFAULT_SETTINGS.walkOnWindows)
   })
   .catch(structuredClone(DEFAULT_SETTINGS))
 

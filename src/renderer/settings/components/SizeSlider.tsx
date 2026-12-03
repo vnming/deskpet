@@ -3,6 +3,7 @@
 // Dừng kéo 400ms: lưu giá trị vào cấu hình.
 import { useEffect, useRef, useState } from 'react'
 import { SCALE_MAX, SCALE_MIN } from '../../../shared/constants'
+import { frameSize } from '../../../shared/sprite'
 import type { CharacterProfile } from '../../../shared/types'
 
 const COMMIT_DELAY_MS = 400
@@ -53,8 +54,9 @@ export function SizeSlider({ character, onCommit }: Props): React.JSX.Element {
     }, COMMIT_DELAY_MS)
   }
 
-  const width = Math.max(1, Math.round((character.naturalWidth * percent) / 100))
-  const height = Math.max(1, Math.round((character.naturalHeight * percent) / 100))
+  const frameDims = frameSize(character)
+  const width = Math.max(1, Math.round((frameDims.width * percent) / 100))
+  const height = Math.max(1, Math.round((frameDims.height * percent) / 100))
   const min = Math.round(SCALE_MIN * 100)
   const max = Math.round(SCALE_MAX * 100)
 

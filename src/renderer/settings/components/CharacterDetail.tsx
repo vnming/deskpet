@@ -1,7 +1,10 @@
 import { useState } from 'react'
-import { MAX_SHOWN_CHARACTERS, characterAssetUrl } from '../../../shared/constants'
+import { MAX_SHOWN_CHARACTERS } from '../../../shared/constants'
 import type { CharacterPatch, CharacterProfile } from '../../../shared/types'
+import { frameSize } from '../../../shared/sprite'
+import { AnimationSettings } from './AnimationSettings'
 import { SizeSlider } from './SizeSlider'
+import { SpritePreview } from './SpritePreview'
 
 /** Kích thước tối đa của khung xem trước trong Settings (px). */
 const PREVIEW_BOX = 220
@@ -61,21 +64,19 @@ export function CharacterDetail({
   }
 
   // Khung xem trước: hiển thị đúng kích thước thật, thu nhỏ nếu không vừa khung.
-  const realW = character.naturalWidth * character.scale
-  const realH = character.naturalHeight * character.scale
+  const frame = frameSize(character)
+  const realW = frame.width * character.scale
+  const realH = frame.height * character.scale
   const fit = Math.min(1, PREVIEW_BOX / Math.max(realW, realH))
 
   return (
     <section className="card detail" aria-labelledby="detail-title">
       <div className="detail-preview checker" style={{ width: PREVIEW_BOX + 32, height: PREVIEW_BOX + 32 }}>
-        <img
-          src={characterAssetUrl(character.id, character.imageFile)}
-          alt={`Ảnh nhân vật ${character.name}`}
-          style={{
-            width: Math.round(realW * fit),
-            height: Math.round(realH * fit),
-            transform: character.flipped ? 'scaleX(-1)' : undefined
-          }}
+        <SpritePreview
+          character={character}
+          width={Math.round(realW * fit)}
+          height={Math.round(realH * fit)}
+          label={`Ảnh nhân vật ${character.name}`}
         />
         {fit < 1 && <span className="preview-note">Xem trước thu nhỏ {Math.round(fit * 100)}%</span>}
       </div>
@@ -85,6 +86,8 @@ export function CharacterDetail({
           <h3 id="detail-title">{character.name}</h3>
           <span className="muted">
             Ảnh gốc {character.naturalWidth}×{character.naturalHeight} px
+            {character.sheet &&
+              ` · khung ${Math.round(frame.width)}×${Math.round(frame.height)} px × ${character.sheet.frameCount}`}
           </span>
         </div>
 
@@ -117,6 +120,8 @@ export function CharacterDetail({
           </button>
           <span className="muted">Bật nếu nhân vật đi giật lùi (ảnh gốc nhìn sang trái).</span>
         </div>
+
+        <AnimationSettings character={character} onChange={(sheet) => void update({ sheet })} />
 
         <label className="switch-row">
           <input

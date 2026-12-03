@@ -97,6 +97,12 @@ export function petContextMenuTemplate(
     { label: 'Nhân vật hiện trên màn hình', submenu: characterSwitchItems(config, actions) },
     { label: 'Cỡ nhanh', submenu: scaleItems, enabled: character !== undefined },
     wanderItem(config.settings, actions),
+    {
+      label: 'Đứng trên cửa sổ khác',
+      type: 'checkbox',
+      checked: config.settings.walkOnWindows,
+      click: (item) => actions.applySettings({ walkOnWindows: item.checked })
+    },
     pomodoroItem(actions),
     { type: 'separator' },
     doNotDisturbItem(config.settings, actions),

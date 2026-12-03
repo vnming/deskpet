@@ -23,9 +23,28 @@ export interface ForegroundWindowInfo {
   maximized: boolean
 }
 
+/** Một cửa sổ ứng dụng đang hiện (đã lọc), dùng để tính gờ cho nhân vật đứng. */
+export interface TopLevelWindow {
+  /** Địa chỉ HWND dạng chuỗi: ổn định suốt đời cửa sổ. */
+  id: string
+  /** Khung nhìn thấy được (không tính viền vô hình để kéo dãn), toạ độ vật lý. */
+  rect: PhysicalRect
+}
+
 export interface Win32 {
   foregroundWindow(): ForegroundWindowInfo | null
+  /** Các cửa sổ ứng dụng đang hiện, theo z-order từ trên xuống. */
+  topLevelWindows(): TopLevelWindow[]
 }
+
+const GWL_EXSTYLE = -20
+const WS_EX_TRANSPARENT = 0x20
+const WS_EX_TOOLWINDOW = 0x80
+const WS_EX_NOACTIVATE = 0x08000000
+const DWMWA_EXTENDED_FRAME_BOUNDS = 9
+const DWMWA_CLOAKED = 14
+/** Cửa sổ của desktop/taskbar: không phải cửa sổ ứng dụng. */
+const SHELL_CLASSES = new Set(['Progman', 'WorkerW', 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd'])
 
 const MONITOR_DEFAULTTONEAREST = 2
 
@@ -71,6 +90,26 @@ export function loadWin32(): Win32 | null {
     const GetMonitorInfoW = user32.func('bool __stdcall GetMonitorInfoW(HMONITOR hMonitor, _Inout_ MONITORINFO *lpmi)')
     const monitorInfoSize = koffi.sizeof(MONITORINFO)
 
+    const EnumWindowsProc = koffi.proto('bool __stdcall EnumWindowsProc(HWND hwnd, intptr_t lParam)')
+    const EnumWindows = user32.func('EnumWindows', 'bool', [koffi.pointer(EnumWindowsProc), 'intptr_t'])
+    const GetWindowLongPtrW = user32.func('intptr_t __stdcall GetWindowLongPtrW(HWND hWnd, int nIndex)')
+    const GetWindowTextLengthW = user32.func('int __stdcall GetWindowTextLengthW(HWND hWnd)')
+    const dwmapi = koffi.load('dwmapi.dll')
+    const DwmGetBounds = dwmapi.func('DwmGetWindowAttribute', 'long', ['HWND', 'uint32', koffi.out(koffi.pointer(RECT)), 'uint32'])
+    const DwmGetCloaked = dwmapi.func('DwmGetWindowAttribute', 'long', ['HWND', 'uint32', koffi.out(koffi.pointer('uint32')), 'uint32'])
+    const rectSize = koffi.sizeof(RECT)
+
+    const classNameOf = (hwnd: unknown): string => {
+      const buf = Buffer.alloc(512)
+      const length = GetClassNameW(hwnd, buf, 256) as number
+      return buf.toString('utf16le', 0, Math.max(0, length) * 2)
+    }
+    const pidOf = (hwnd: unknown): number => {
+      const out: [number | null] = [null]
+      GetWindowThreadProcessId(hwnd, out)
+      return out[0] ?? 0
+    }
+
     cached = {
       foregroundWindow(): ForegroundWindowInfo | null {
         const hwnd: unknown = GetForegroundWindow()
@@ -100,6 +139,36 @@ export function loadWin32(): Win32 | null {
           minimized: Boolean(IsIconic(hwnd)),
           maximized: Boolean(IsZoomed(hwnd))
         }
+      },
+
+      topLevelWindows(): TopLevelWindow[] {
+        const handles: unknown[] = []
+        // Callback chỉ gom handle; mọi lời gọi khác làm sau khi EnumWindows trả về.
+        EnumWindows((hwnd: unknown) => {
+          handles.push(hwnd)
+          return true
+        }, 0)
+
+        const result: TopLevelWindow[] = []
+        for (const hwnd of handles) {
+          if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) continue
+          const exStyle = Number(GetWindowLongPtrW(hwnd, GWL_EXSTYLE))
+          // Bỏ cửa sổ công cụ, overlay không nhận focus/click-through (gồm cả cửa sổ nhân vật).
+          if (exStyle & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT)) continue
+          if ((GetWindowTextLengthW(hwnd) as number) === 0) continue
+          // Cửa sổ "ẩn" của Windows (màn hình ảo khác, ứng dụng UWP đang nền).
+          const cloaked: [number | null] = [null]
+          if (DwmGetCloaked(hwnd, DWMWA_CLOAKED, cloaked, 4) === 0 && cloaked[0]) continue
+          if (SHELL_CLASSES.has(classNameOf(hwnd))) continue
+          if (pidOf(hwnd) === process.pid) continue
+
+          const rect = {} as Rect32
+          if (DwmGetBounds(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, rect, rectSize) !== 0 && !GetWindowRect(hwnd, rect)) continue
+          const r = toRect(rect)
+          if (r.width < 120 || r.height < 60) continue
+          result.push({ id: String(koffi.address(hwnd)), rect: r })
+        }
+        return result
       }
     }
   } catch (err) {

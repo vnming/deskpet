@@ -47,6 +47,11 @@ export class ScreenService {
     return screen.getDisplayNearestPoint(roundPoint(center)).id
   }
 
+  /** Đổi hình chữ nhật vật lý (Win32) sang DIP theo màn hình chứa nó. */
+  physicalToDipRect(rect: Rect): Rect {
+    return screen.screenToDipRect(null, rect)
+  }
+
   /** Vị trí con trỏ chuột (DIP). */
   getCursorPoint(): Point {
     return screen.getCursorScreenPoint()

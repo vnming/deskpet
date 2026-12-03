@@ -13,6 +13,16 @@ export type DialogueGroup = 'idle' | 'click' | 'drag' | 'morning'
 
 export type Dialogue = Record<DialogueGroup, string[]>
 
+/** Sprite sheet: nhiều khung hình xếp theo lưới trong một ảnh, chạy lần lượt từ trái sang phải, trên xuống dưới. */
+export interface SpriteSheet {
+  columns: number
+  rows: number
+  /** Số khung hình dùng (có thể ít hơn columns × rows nếu hàng cuối không đầy). */
+  frameCount: number
+  /** Khung hình/giây. */
+  fps: number
+}
+
 export interface CharacterProfile {
   id: string
   name: string
@@ -29,6 +39,8 @@ export interface CharacterProfile {
   position: Point | null
   createdAt: number
   dialogue: Dialogue
+  /** null = ảnh tĩnh hoặc GIF (GIF tự chạy hoạt ảnh). */
+  sheet: SpriteSheet | null
 }
 
 /** Kiểu chữ và màu của bong bóng thoại. */
@@ -111,6 +123,8 @@ export interface AppSettings {
   lastMorningGreeting: string | null
   /** Tự ẩn nhân vật trên màn hình đang có ứng dụng toàn màn hình (game, video). */
   autoHideFullscreen: boolean
+  /** Cho nhân vật đứng/đi trên mép trên của cửa sổ khác (thử nghiệm). */
+  walkOnWindows: boolean
 }
 
 /** Bản vá cài đặt: các object lồng nhau (bubble, pomodoro) được gộp từng trường. */
@@ -131,7 +145,7 @@ export interface AppConfig {
 }
 
 /** Các trường của nhân vật mà Settings được phép sửa. */
-export type CharacterPatch = Partial<Pick<CharacterProfile, 'name' | 'scale' | 'flipped' | 'anchor'>> & {
+export type CharacterPatch = Partial<Pick<CharacterProfile, 'name' | 'scale' | 'flipped' | 'anchor' | 'sheet'>> & {
   /** Chỉ các nhóm được gửi mới bị thay. */
   dialogue?: Partial<Dialogue>
 }
@@ -148,6 +162,7 @@ export interface PetViewModel {
   state: PetVisualState
   bubbleStyle: BubbleStyle
   soundVolume: number
+  sheet: SpriteSheet | null
 }
 
 /** Nút bấm trong bong bóng (dùng cho nhắc việc). */

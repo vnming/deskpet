@@ -66,7 +66,16 @@ const PatchReq = z.object({
         morning: DialogueLines
       })
         .partial()
+        .strict(),
+      sheet: z
+        .object({
+          columns: z.number().int().min(1).max(64),
+          rows: z.number().int().min(1).max(64),
+          frameCount: z.number().int().min(1).max(4096),
+          fps: z.number().min(1).max(60)
+        })
         .strict()
+        .nullable()
     })
     .partial()
     .strict()
@@ -102,7 +111,8 @@ const SettingsReq = z
       .partial()
       .strict(),
     doNotDisturbUntil: z.number().nullable(),
-    autoHideFullscreen: z.boolean()
+    autoHideFullscreen: z.boolean(),
+    walkOnWindows: z.boolean()
   })
   .partial()
   .strict()

@@ -56,6 +56,25 @@ export function BehaviorSettings({ settings }: Props): React.JSX.Element {
         </span>
       </label>
 
+      <label className="switch-row">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={settings.walkOnWindows}
+          onChange={(e) => update({ walkOnWindows: e.currentTarget.checked })}
+        />
+        <span className="switch" aria-hidden="true" />
+        <span className="switch-text">
+          <span>
+            Đứng trên cửa sổ khác <span className="badge subtle">Thử nghiệm</span>
+          </span>
+          <span className="muted">
+            Thả nhân vật lên mép trên một cửa sổ để nó đứng và đi trên đó; kéo cửa sổ thì nhân vật đi theo, đóng
+            cửa sổ thì nhân vật rơi xuống.
+          </span>
+        </span>
+      </label>
+
       <div className="field">
         <div className="field-label">
           <label htmlFor="walk-speed">Tốc độ đi</label>

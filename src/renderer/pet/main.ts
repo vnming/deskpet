@@ -5,7 +5,8 @@
 // Bố cục: ảnh luôn canh giữa theo chiều ngang và bám đáy (hoặc đỉnh khi bong bóng ở dưới) bằng CSS,
 // nên khi main nới/thu cửa sổ để chứa bong bóng, ảnh không bị giật dù lần vẽ và setBounds không đồng bộ.
 import type { PetEffect } from '../../shared/ipc'
-import type { PetLayout, PetViewModel, PetVisualState } from '../../shared/types'
+import type { PetLayout, PetViewModel, PetVisualState, SpriteSheet } from '../../shared/types'
+import { sheetFpsFor, sheetFrameTransform } from '../../shared/sprite'
 import { buildAlphaMask, hitTest, type AlphaMask } from './alphaMask'
 import { SpeechBubble } from './bubble'
 import './pet.css'
@@ -16,10 +17,22 @@ const DRAG_THRESHOLD = 4
 const api = window.petApi
 const root = document.documentElement
 const pet = document.getElementById('pet') as HTMLDivElement
-const sprite = document.createElement('img')
-sprite.id = 'sprite'
-sprite.alt = ''
-sprite.draggable = false
+// Phần hiển thị: khung `overflow: hidden` chứa một <img>.
+// Dùng <img> (không dùng background-image): Chromium giữ ảnh đã giải mã thành một lớp riêng nên di chuyển
+// cửa sổ không phải vẽ lại ảnh. Sprite sheet đổi khung bằng transform (chỉ compositor), không raster lại.
+const sprite = document.createElement('div')
+sprite.className = 'sprite'
+const source = document.createElement('img')
+source.className = 'sprite-img'
+source.alt = ''
+source.draggable = false
+source.crossOrigin = 'anonymous'
+sprite.append(source)
+
+let sheet: SpriteSheet | null = null
+let sheetKey = ''
+let frame = 0
+let frameTimer: number | null = null
 
 const zzz = document.createElement('div')
 zzz.id = 'zzz'
@@ -65,19 +78,73 @@ async function applyView(view: PetViewModel): Promise<void> {
   setState(view.state)
   bubble.applyStyle(view.bubbleStyle)
 
-  if (view.imageUrl === currentUrl) return
-  currentUrl = view.imageUrl
-  mask = null
-  sprite.crossOrigin = 'anonymous'
-  sprite.src = view.imageUrl
-  try {
-    await sprite.decode()
-  } catch (err) {
-    console.error('[pet] Không tải được ảnh', view.imageUrl, err)
+  const nextSheetKey = JSON.stringify(view.sheet)
+  const sheetChanged = nextSheetKey !== sheetKey
+  sheetKey = nextSheetKey
+  sheet = view.sheet
+
+  if (view.imageUrl !== currentUrl) {
+    currentUrl = view.imageUrl
+    mask = null
+    source.src = view.imageUrl
+    try {
+      await source.decode()
+    } catch (err) {
+      console.error('[pet] Không tải được ảnh', view.imageUrl, err)
+      return
+    }
+    if (currentUrl !== view.imageUrl) return // đã đổi ảnh khác trong lúc chờ
+    if (!sprite.isConnected) pet.append(sprite, zzz)
+  } else if (!sheetChanged) {
     return
   }
-  if (!sprite.isConnected) pet.append(sprite, zzz)
-  if (currentUrl === view.imageUrl) mask = buildAlphaMask(sprite)
+  setupSheet()
+  mask = buildAlphaMask(source, sheet)
+}
+
+// ---------- sprite sheet ----------
+
+function setupSheet(): void {
+  stopFrames()
+  frame = 0
+  if (!sheet) {
+    source.style.width = '100%'
+    source.style.height = '100%'
+    source.style.transform = ''
+    return
+  }
+  source.style.width = `${sheet.columns * 100}%`
+  source.style.height = `${sheet.rows * 100}%`
+  showFrame(0)
+  startFrames()
+}
+
+function showFrame(index: number): void {
+  if (sheet) source.style.transform = sheetFrameTransform(sheet, index)
+}
+
+/** Tốc độ hoạt ảnh đang dùng (để biết khi nào cần đặt lại timer). */
+let runningFps = 0
+
+function startFrames(): void {
+  // Mỗi khung hình buộc Windows đẩy lại cả cửa sổ trong suốt, nên: ngủ thì đứng hình ở khung đầu,
+  // đứng yên thì chạy chậm lại (tối đa 4 khung/giây), chỉ chạy đủ tốc độ khi đi/nói/bị kéo/rơi.
+  if (!sheet || state === 'sleep' || sheet.frameCount < 2) return
+  const fps = sheetFpsFor(sheet.fps, state)
+  if (frameTimer !== null && fps === runningFps) return
+  stopFrames()
+  runningFps = fps
+  const count = sheet.frameCount
+  frameTimer = window.setInterval(() => {
+    frame = (frame + 1) % count
+    showFrame(frame)
+  }, 1000 / fps)
+}
+
+function stopFrames(): void {
+  if (frameTimer !== null) window.clearInterval(frameTimer)
+  frameTimer = null
+  runningFps = 0
 }
 
 /**
@@ -119,6 +186,13 @@ function setState(next: PetVisualState): void {
   pet.classList.remove(`state-${state}`)
   state = next
   pet.classList.add(`state-${next}`)
+  if (next === 'sleep') {
+    stopFrames()
+    frame = 0
+    showFrame(0)
+  } else {
+    startFrames()
+  }
 }
 
 /** Chạy lại một animation một lần (kể cả khi đang chạy dở). */

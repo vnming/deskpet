@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { boundsForFoot, clampFoot, defaultFoot, footFromBounds, spriteSize, worldFor } from '../src/main/petLayout'
+import { guessSheet, sheetBackgroundPosition, sheetBackgroundSize, sheetFpsFor, sheetFrameTransform } from '../src/shared/sprite'
+import { boundsForFoot, clampFoot, defaultFoot, footFromBounds, frameSize, spriteSize, worldFor } from '../src/main/petLayout'
 
 const base = {
   naturalWidth: 200,
@@ -59,5 +60,48 @@ describe('worldFor', () => {
   it('nhân vật rộng hơn màn hình thì minX = maxX', () => {
     const w = worldFor({ ...base, scale: 20 }, workArea)
     expect(w.maxX).toBe(w.minX)
+  })
+})
+
+describe('sprite sheet', () => {
+  it('kích thước nhân vật là một khung hình, không phải cả ảnh', () => {
+    const sheet = { ...base, naturalWidth: 800, naturalHeight: 200, sheet: { columns: 4, rows: 2, frameCount: 8, fps: 10 } }
+    expect(frameSize(sheet)).toEqual({ width: 200, height: 100 })
+    expect(spriteSize({ ...sheet, scale: 1.5 })).toEqual({ width: 300, height: 150 })
+    expect(frameSize({ ...base, sheet: null })).toEqual({ width: 200, height: 100 })
+  })
+})
+
+describe('sprite sheet helpers', () => {
+  it('vị trí khung hình theo lưới', () => {
+    const sheet = { columns: 4, rows: 2, frameCount: 8, fps: 10 }
+    expect(sheetBackgroundPosition(sheet, 0)).toBe('0% 0%')
+    expect(sheetBackgroundPosition(sheet, 3)).toBe('100% 0%')
+    expect(sheetBackgroundPosition(sheet, 5)).toBe(`${(1 / 3) * 100}% 100%`)
+    expect(sheetBackgroundSize(sheet)).toBe('400% 200%')
+    expect(sheetBackgroundPosition({ columns: 1, rows: 1, frameCount: 1, fps: 1 }, 0)).toBe('0% 0%')
+  })
+
+  it('đoán cấu hình từ kích thước ảnh', () => {
+    expect(guessSheet(512, 128)).toEqual({ columns: 4, rows: 1, frameCount: 4, fps: 8 })
+    expect(guessSheet(64, 192)).toEqual({ columns: 1, rows: 3, frameCount: 3, fps: 8 })
+  })
+})
+
+describe('sheetFrameTransform', () => {
+  it('dịch ảnh để khung hình nằm vào khung hiển thị', () => {
+    const sheet = { columns: 4, rows: 2, frameCount: 8, fps: 10 }
+    expect(sheetFrameTransform(sheet, 0)).toBe('translate(0%, 0%)')
+    expect(sheetFrameTransform(sheet, 6)).toBe('translate(-50%, -50%)')
+  })
+})
+
+describe('sheetFpsFor', () => {
+  it('đứng yên chạy chậm (tối đa 4), chuyển động chạy đủ, ngủ thì dừng', () => {
+    expect(sheetFpsFor(12, 'idle')).toBe(4)
+    expect(sheetFpsFor(4, 'idle')).toBe(2)
+    expect(sheetFpsFor(1, 'idle')).toBe(1)
+    expect(sheetFpsFor(12, 'walk')).toBe(12)
+    expect(sheetFpsFor(12, 'sleep')).toBe(0)
   })
 })

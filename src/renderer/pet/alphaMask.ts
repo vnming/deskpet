@@ -1,6 +1,7 @@
 // Mặt nạ alpha của ảnh nhân vật, dùng để hit-test chuột.
 // Đọc pixel MỘT lần khi ảnh tải xong rồi cache lại, không đọc pixel mỗi frame.
 import { HIT_ALPHA_THRESHOLD } from '../../shared/constants'
+import type { SpriteSheet } from '../../shared/types'
 
 /** Giới hạn độ phân giải mặt nạ để tiết kiệm bộ nhớ với ảnh lớn. */
 const MAX_MASK_SIZE = 512
@@ -12,20 +13,34 @@ export interface AlphaMask {
   alpha: Uint8Array
 }
 
-export function buildAlphaMask(img: HTMLImageElement): AlphaMask | null {
+/**
+ * Dựng mặt nạ alpha. Với sprite sheet, mặt nạ là HỢP của mọi khung hình (vẽ chồng lên nhau),
+ * để click vào bất cứ chỗ nào nhân vật từng xuất hiện trong hoạt ảnh đều trúng.
+ */
+export function buildAlphaMask(img: HTMLImageElement, sheet: SpriteSheet | null = null): AlphaMask | null {
   const { naturalWidth, naturalHeight } = img
   if (!naturalWidth || !naturalHeight) return null
+  const frameW = sheet ? naturalWidth / sheet.columns : naturalWidth
+  const frameH = sheet ? naturalHeight / sheet.rows : naturalHeight
 
-  const ratio = Math.min(1, MAX_MASK_SIZE / Math.max(naturalWidth, naturalHeight))
-  const width = Math.max(1, Math.round(naturalWidth * ratio))
-  const height = Math.max(1, Math.round(naturalHeight * ratio))
+  const ratio = Math.min(1, MAX_MASK_SIZE / Math.max(frameW, frameH))
+  const width = Math.max(1, Math.round(frameW * ratio))
+  const height = Math.max(1, Math.round(frameH * ratio))
 
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) return null
-  ctx.drawImage(img, 0, 0, width, height)
+  if (sheet) {
+    for (let i = 0; i < sheet.frameCount; i++) {
+      const sx = (i % sheet.columns) * frameW
+      const sy = Math.floor(i / sheet.columns) * frameH
+      ctx.drawImage(img, sx, sy, frameW, frameH, 0, 0, width, height)
+    }
+  } else {
+    ctx.drawImage(img, 0, 0, width, height)
+  }
 
   let data: Uint8ClampedArray
   try {

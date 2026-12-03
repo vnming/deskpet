@@ -2,7 +2,8 @@
 // Quy ước: mọi toạ độ là DIP (device-independent pixel) giống module `screen` của Electron.
 // Vị trí nhân vật được lưu bằng "điểm chân" (foot) = toạ độ điểm neo trên màn hình,
 // nhờ vậy khi đổi kích thước hoặc lật ảnh, chân nhân vật vẫn đứng yên một chỗ.
-import type { Anchor, CharacterProfile, Point } from '../shared/types'
+import { frameSize } from '../shared/sprite'
+import type { Anchor, CharacterProfile, Point, SpriteSheet } from '../shared/types'
 import type { World } from './behavior/PetBehavior'
 
 export interface Rect {
@@ -17,13 +18,18 @@ export interface Size {
   height: number
 }
 
-type LayoutProfile = Pick<CharacterProfile, 'naturalWidth' | 'naturalHeight' | 'scale' | 'flipped' | 'anchor'>
+type LayoutProfile = Pick<CharacterProfile, 'naturalWidth' | 'naturalHeight' | 'scale' | 'flipped' | 'anchor'> & {
+  sheet?: SpriteSheet | null
+}
 
-/** Kích thước ảnh sau khi scale (giữ tỉ lệ), làm tròn, tối thiểu 1px. */
+export { frameSize }
+
+/** Kích thước hiển thị sau khi scale (giữ tỉ lệ), làm tròn, tối thiểu 1px. */
 export function spriteSize(profile: LayoutProfile, scale = profile.scale): Size {
+  const frame = frameSize(profile)
   return {
-    width: Math.max(1, Math.round(profile.naturalWidth * scale)),
-    height: Math.max(1, Math.round(profile.naturalHeight * scale))
+    width: Math.max(1, Math.round(frame.width * scale)),
+    height: Math.max(1, Math.round(frame.height * scale))
   }
 }
 

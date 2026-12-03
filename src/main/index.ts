@@ -10,6 +10,7 @@ import { createElectronStoreBackend } from './config/electronStoreBackend'
 import { ConfigStore } from './ConfigStore'
 import { FullscreenWatcher } from './fullscreen'
 import { IdleWatcher } from './IdleWatcher'
+import { LedgeService } from './LedgeService'
 import { loadWin32 } from './native/win32'
 import { registerIpcHandlers } from './ipcHandlers'
 import { petContextMenuTemplate, type AppActions } from './menus'
@@ -133,6 +134,16 @@ async function bootstrap(): Promise<void> {
       )
     : null
 
+  // Đi trên mép trên cửa sổ khác (tuỳ chọn, mặc định tắt).
+  const ledgeService = win32
+    ? new LedgeService(
+        win32,
+        (rect) => screens.physicalToDipRect(rect),
+        (ledges) => pets.setLedges(ledges),
+        () => pets.anyPetOnLedge()
+      )
+    : null
+
   const idleWatcher = new IdleWatcher(
     () => store.get().settings.sleepAfterMinutes,
     (idle) => pets.setUserIdle(idle)
@@ -183,6 +194,7 @@ async function bootstrap(): Promise<void> {
     pets.sync(config)
     tray.refresh(config)
     scheduleDndEnd(config.settings)
+    ledgeService?.setEnabled(config.settings.walkOnWindows)
     settingsWindow.send(IPC.settingsConfigChanged, config)
   })
   // Làm mới menu khay mỗi 30 giây (thời gian còn lại của pomodoro / Không làm phiền).
@@ -199,6 +211,7 @@ async function bootstrap(): Promise<void> {
     for (const [id, foot] of positions) store.setCharacterPosition(id, foot)
     idleWatcher.stop()
     fullscreenWatcher?.stop()
+    ledgeService?.stop()
     reminders.stop()
     clearInterval(trayRefresh)
     if (dndTimer) clearTimeout(dndTimer)
@@ -212,6 +225,7 @@ async function bootstrap(): Promise<void> {
   scheduleDndEnd(config.settings)
   idleWatcher.start()
   fullscreenWatcher?.start()
+  ledgeService?.setEnabled(config.settings.walkOnWindows)
   reminders.start()
   if (store.readOnly) console.warn('[config] File cấu hình thuộc version mới hơn: chạy ở chế độ chỉ đọc.')
 }

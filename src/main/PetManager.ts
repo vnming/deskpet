@@ -5,6 +5,7 @@ import type { PetInput } from '../shared/ipc'
 import { localDateKey } from '../shared/schedule'
 import { isMorning } from '../shared/speech'
 import type { AppConfig, AppSettings, BubbleCloseReason, Point } from '../shared/types'
+import type { Surface } from './behavior/PetBehavior'
 import { PetWindow, type PetWindowHooks, type SayOptions } from './PetWindow'
 import type { Size } from './petLayout'
 import type { ScreenService } from './ScreenService'
@@ -30,6 +31,7 @@ export class PetManager {
   /** Thứ tự nhân vật đang hiện (nhân vật đầu là nhân vật chính). */
   private order: string[] = []
   private fullscreenDisplays = new Set<number>()
+  private ledges: Surface[] = []
   private settings: AppSettings | null = null
   private readonly windowHooks: PetWindowHooks
 
@@ -82,6 +84,7 @@ export class PetManager {
       const slot = this.order.indexOf(id)
       const pet = new PetWindow(profile, this.screens, config.settings, this.windowHooks, this.lastFoot.get(id), slot)
       if (this.userIdle) pet.setUserIdle(true)
+      if (this.ledges.length > 0) pet.setLedges(this.ledges)
       if (config.settings.autoHideFullscreen && this.fullscreenDisplays.has(pet.displayId)) pet.setSuppressed(true)
       pet.win.on('closed', () => {
         if (this.pets.get(id) === pet) this.pets.delete(id)
@@ -117,6 +120,17 @@ export class PetManager {
       if (pet && !pet.suppressed) return pet
     }
     return undefined
+  }
+
+  /** Gờ mép trên cửa sổ khác cho mọi nhân vật đứng. */
+  setLedges(ledges: Surface[]): void {
+    this.ledges = ledges
+    for (const pet of this.pets.values()) pet.setLedges(ledges)
+  }
+
+  anyPetOnLedge(): boolean {
+    for (const pet of this.pets.values()) if (pet.standingOnLedge) return true
+    return false
   }
 
   hasVisiblePet(): boolean {

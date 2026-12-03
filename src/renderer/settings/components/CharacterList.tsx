@@ -1,4 +1,5 @@
-import { characterAssetUrl } from '../../../shared/constants'
+import { frameSize } from '../../../shared/sprite'
+import { SpritePreview } from './SpritePreview'
 import type { CharacterProfile } from '../../../shared/types'
 
 interface Props {
@@ -9,6 +10,20 @@ interface Props {
   importing: boolean
   onSelect(id: string): void
   onImport(): void
+}
+
+/** Ảnh thu nhỏ 40px: sprite sheet chỉ hiện khung đầu, không chạy hoạt ảnh. */
+function Thumb({ character }: { character: CharacterProfile }): React.JSX.Element {
+  const frame = frameSize(character)
+  const fit = 40 / Math.max(frame.width, frame.height)
+  return (
+    <SpritePreview
+      character={character}
+      width={Math.round(frame.width * fit)}
+      height={Math.round(frame.height * fit)}
+      animate={false}
+    />
+  )
 }
 
 export function CharacterList(props: Props): React.JSX.Element {
@@ -31,11 +46,7 @@ export function CharacterList(props: Props): React.JSX.Element {
               onClick={() => onSelect(c.id)}
             >
               <span className="thumb checker">
-                <img
-                  src={characterAssetUrl(c.id, c.imageFile)}
-                  alt=""
-                  style={c.flipped ? { transform: 'scaleX(-1)' } : undefined}
-                />
+                <Thumb character={c} />
               </span>
               <span className="character-meta">
                 <span className="character-name">{c.name}</span>

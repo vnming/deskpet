@@ -23,6 +23,7 @@ function makeCharacter(overrides: Partial<CharacterProfile> = {}): CharacterProf
     position: null,
     createdAt: 1,
     dialogue: structuredClone(DEFAULT_DIALOGUE),
+    sheet: null,
     ...overrides
   }
 }
@@ -238,6 +239,16 @@ describe('ConfigStore', () => {
     const store = new ConfigStore(backend)
     store.setPomodoro({ phase: 'work', startedAt: 1, endsAt: 2, completedWork: 0 })
     expect(new ConfigStore(new MemoryBackend(backend.data)).get().pomodoro?.endsAt).toBe(2)
+  })
+
+  it('sprite sheet: lưu, giới hạn số khung theo lưới, bỏ cấu hình hỏng', () => {
+    const store = new ConfigStore(new MemoryBackend())
+    store.addCharacter(makeCharacter({ id: 'a' }))
+    const sheet = store.updateCharacter('a', { sheet: { columns: 4, rows: 2, frameCount: 99, fps: 12 } }).sheet
+    expect(sheet).toEqual({ columns: 4, rows: 2, frameCount: 8, fps: 12 })
+    expect(store.updateCharacter('a', { sheet: null }).sheet).toBeNull()
+    const broken = normalizeConfig({ characters: [{ ...makeCharacter(), sheet: { columns: 0, rows: 2 } }] })
+    expect(broken.characters[0]?.sheet).toBeNull()
   })
 
   it('lưu vị trí nhân vật', () => {
