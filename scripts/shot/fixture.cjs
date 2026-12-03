@@ -94,12 +94,15 @@ function makeBackgroundPng() {
   return { png: encodePng(size, size, rgba), width: size, height: size }
 }
 
-/** GIF động 6 khung: quả bóng nảy trên nền xanh nhạt đặc (không trong suốt), để thử "Bỏ nền" cho GIF. */
+/**
+ * GIF động 6 khung giống GIF thật: quả bóng nảy trên nền xanh nhạt dither hai tông (xen kẽ ô cờ),
+ * mép bóng khử răng cưa pha màu nền. Dùng để thử "Bỏ nền" cho GIF.
+ */
 function makeGifWithBackground() {
   const W = 120
   const H = 120
   const FRAMES = 6
-  const palette = [[200, 235, 210], [250, 170, 90], [60, 40, 50], [255, 255, 255]]
+  const palette = [[200, 235, 210], [250, 170, 90], [60, 40, 50], [255, 255, 255], [130, 138, 130], [186, 224, 199]]
   while (palette.length < 256) palette.push([0, 0, 0])
   const bytes = []
   const u16 = (n) => bytes.push(n & 255, n >> 8)
@@ -115,7 +118,7 @@ function makeGifWithBackground() {
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const d = Math.hypot(x - 60, y - cy)
-        px[y * W + x] = d < 23 ? 1 : d < 27 ? 2 : 0
+        px[y * W + x] = d < 23 ? 1 : d < 27 ? 2 : d < 28.5 ? 4 : (x + y) % 2 ? 5 : 0
         if (Math.hypot(x - 52, y - (cy - 6)) < 5) px[y * W + x] = 3
       }
     }
