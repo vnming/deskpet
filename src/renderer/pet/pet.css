@@ -203,6 +203,11 @@ body[data-placement='below'] #bubble {
   }
 }
 
+/* ---------- Nhảy: kéo dài người theo chiều đứng ---------- */
+#pet.state-jump {
+  transform: scale(0.92, 1.06);
+}
+
 /* ---------- Rơi: thon người lại ---------- */
 #pet.state-fall {
   transform: scale(0.88, 1);

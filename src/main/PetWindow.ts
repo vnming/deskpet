@@ -17,7 +17,7 @@ import type {
   Point,
   SpeechRequest
 } from '../shared/types'
-import { PetBehavior, type BehaviorEffect, type Surface, type World } from './behavior/PetBehavior'
+import { CLIMB_CHANCE, PetBehavior, type BehaviorEffect, type Surface, type World } from './behavior/PetBehavior'
 import { ledgesForWorld } from './ledges'
 import { HEADROOM_CLIP, boundsForFoot, defaultFoot, placeBubble, worldFor, type Rect, type Size } from './petLayout'
 import { loadRendererPage, preloadPath } from './paths'
@@ -99,7 +99,11 @@ export class PetWindow {
     this.settings = settings
     this.behavior = new PetBehavior(
       { foot: this.initialFoot(profile, rememberedFoot) },
-      { wanderEnabled: settings.wanderEnabled, walkSpeed: settings.walkSpeed },
+      {
+        wanderEnabled: settings.wanderEnabled,
+        walkSpeed: settings.walkSpeed,
+        climbChance: settings.autoClimb ? CLIMB_CHANCE : 0
+      },
       performance.now()
     )
 
@@ -207,7 +211,14 @@ export class PetWindow {
     this.settings = settings
     this.apply(
       this.behavior.send(
-        { type: 'configure', config: { wanderEnabled: settings.wanderEnabled, walkSpeed: settings.walkSpeed } },
+        {
+          type: 'configure',
+          config: {
+            wanderEnabled: settings.wanderEnabled,
+            walkSpeed: settings.walkSpeed,
+            climbChance: settings.autoClimb ? CLIMB_CHANCE : 0
+          }
+        },
         performance.now()
       )
     )
@@ -455,7 +466,7 @@ export class PetWindow {
           break
         case 'stateChanged':
           viewChanged = true
-          if (effect.from === 'fall' && effect.to === 'idle') this.hooks.onRest(this)
+          if ((effect.from === 'fall' || effect.from === 'jump') && effect.to === 'idle') this.hooks.onRest(this)
           // Nói xong mà người dùng vẫn đang rời máy: ngủ tiếp.
           if (effect.from === 'talk' && effect.to === 'idle' && this.userIdle) {
             this.apply(this.behavior.send({ type: 'userIdle' }, performance.now()))

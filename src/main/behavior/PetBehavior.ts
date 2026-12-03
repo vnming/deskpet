@@ -8,10 +8,11 @@
 //   talk  – đang phản ứng/nói (Phase 3 thêm bong bóng thoại)
 //   drag  – đang bị kéo bằng chuột
 //   fall  – rơi tự do cho tới khi chạm sàn
+//   jump  – nhảy theo quỹ đạo parabol lên một gờ cửa sổ ở trên (tự leo)
 //   sleep – ngủ khi người dùng rảnh lâu
 import type { Point } from '../../shared/types'
 
-export type PetState = 'idle' | 'walk' | 'talk' | 'drag' | 'fall' | 'sleep'
+export type PetState = 'idle' | 'walk' | 'talk' | 'drag' | 'fall' | 'sleep' | 'jump'
 
 /** 1 = nhìn sang phải, -1 = nhìn sang trái. */
 export type Facing = 1 | -1
@@ -57,7 +58,16 @@ export interface BehaviorConfig {
   walkMaxDistance: number
   /** Xác suất nhảy khỏi mép khi đi tới cuối một gờ cửa sổ. */
   edgeHopChance: number
+  /** Xác suất tự nhảy lên gờ cửa sổ gần đó mỗi lần quyết định (0 = không bao giờ tự leo). */
+  climbChance: number
+  /** Nhảy lên cao tối đa bao nhiêu DIP so với chân hiện tại. */
+  jumpMaxRise: number
+  /** Nhảy ngang tối đa bao nhiêu DIP tới mép gần nhất của gờ. */
+  jumpMaxReach: number
 }
+
+/** Xác suất tự leo khi bật tính năng (dùng ở PetWindow). */
+export const CLIMB_CHANCE = 0.4
 
 export const DEFAULT_BEHAVIOR: BehaviorConfig = {
   wanderEnabled: true,
@@ -70,8 +80,19 @@ export const DEFAULT_BEHAVIOR: BehaviorConfig = {
   walkChance: 0.6,
   walkMinDistance: 80,
   walkMaxDistance: 420,
-  edgeHopChance: 0.35
+  edgeHopChance: 0.35,
+  climbChance: 0,
+  // Nhân vật hoạt hình nên nhảy rất cao được: cửa sổ thường nằm cách sàn taskbar vài trăm DIP.
+  jumpMaxRise: 640,
+  jumpMaxReach: 420
 }
+
+/** Nhảy vọt qua mép gờ thêm chừng này (DIP) rồi mới rơi xuống gờ: nhìn tự nhiên hơn là vừa chạm tới đã đáp. */
+const JUMP_OVERSHOOT = 36
+/** Gờ thấp hơn mức này so với chân thì không cần nhảy. */
+const MIN_CLIMB_RISE = 24
+/** Chừa mép gờ khi chọn điểm đáp (DIP), để không đáp sát mép rồi rơi ngay. */
+const LEDGE_MARGIN = 24
 
 export type BehaviorEvent =
   /** Nói/phản ứng trong `durationMs` (không truyền thì dùng talkDurationMs). Đứng yên trong lúc nói. */
@@ -112,6 +133,8 @@ export class PetBehavior {
   private stateUntil: number
   private lastTick: number
   private fallSpeed = 0
+  /** Vận tốc ngang khi nhảy (DIP/giây). */
+  private velX = 0
   private walkRemaining = 0
   private held = false
   /** Bề mặt đang đứng (sàn hoặc gờ cửa sổ). */
@@ -145,7 +168,7 @@ export class PetBehavior {
 
   /** Đang đứng trên gờ cửa sổ (không phải sàn). */
   get standingOnLedge(): boolean {
-    return this._state !== 'fall' && this._state !== 'drag' && this.onLedge()
+    return this._state !== 'fall' && this._state !== 'jump' && this._state !== 'drag' && this.onLedge()
   }
 
   getConfig(): BehaviorConfig {
@@ -156,7 +179,7 @@ export class PetBehavior {
   send(event: BehaviorEvent, now: number): BehaviorEffect[] {
     switch (event.type) {
       case 'talk':
-        if (this._state === 'drag' || this._state === 'fall') break
+        if (this._state === 'drag' || this._state === 'fall' || this._state === 'jump') break
         this.enter('talk', now)
         this.stateUntil = now + (event.durationMs ?? this.config.talkDurationMs)
         this.effects.push({ type: 'talkStarted' })
@@ -164,6 +187,7 @@ export class PetBehavior {
 
       case 'dragStart':
         this.fallSpeed = 0
+        this.velX = 0
         this.walkRemaining = 0
         this.support = null
         this.enter('drag', now)
@@ -257,25 +281,26 @@ export class PetBehavior {
       case 'fall': {
         this.fallSpeed = Math.min(this.config.maxFallSpeed, this.fallSpeed + this.config.gravity * dt)
         const nextY = this._foot.y + this.fallSpeed * dt
-        // Bề mặt cao nhất nằm giữa vị trí hiện tại và vị trí kế tiếp, ngay dưới chân.
-        const landing = this.allSurfaces(world)
-          .filter(
-            (s) =>
-              this._foot.x >= s.x1 - FLOOR_EPSILON &&
-              this._foot.x <= s.x2 + FLOOR_EPSILON &&
-              s.y >= this._foot.y - FLOOR_EPSILON &&
-              s.y <= nextY + FLOOR_EPSILON
-          )
-          .sort((a, b) => a.y - b.y)[0]
-        if (landing) {
-          this._foot.y = landing.y
-          this.support = { id: landing.id, originX: landing.originX }
-          this.effects.push({ type: 'moved' }, { type: 'landed', speed: this.fallSpeed })
-          this.fallSpeed = 0
-          this.enter('idle', now)
-          this.stateUntil = now + SETTLE_MS
-        } else {
+        const landing = this.findLanding(world, this._foot.x, this._foot.y, nextY)
+        if (landing) this.land(landing, now)
+        else {
           this._foot.y = nextY
+          this.effects.push({ type: 'moved' })
+        }
+        break
+      }
+
+      case 'jump': {
+        this.fallSpeed = Math.min(this.config.maxFallSpeed, this.fallSpeed + this.config.gravity * dt)
+        const nextX = Math.min(world.maxX, Math.max(world.minX, this._foot.x + this.velX * dt))
+        const nextY = this._foot.y + this.fallSpeed * dt
+        // Đang bay lên thì xuyên qua mọi gờ; chỉ đáp xuống khi đã qua đỉnh quỹ đạo và đang rơi.
+        const landing = this.fallSpeed > 0 ? this.findLanding(world, nextX, this._foot.y, nextY) : undefined
+        if (landing) {
+          this._foot.x = nextX
+          this.land(landing, now)
+        } else {
+          this._foot = { x: nextX, y: nextY }
           this.effects.push({ type: 'moved' })
         }
         break
@@ -296,6 +321,7 @@ export class PetBehavior {
     switch (this._state) {
       case 'walk':
       case 'fall':
+      case 'jump':
       case 'drag':
         return 0
       case 'idle':
@@ -325,7 +351,7 @@ export class PetBehavior {
       this._foot.y = world.minY
       this.effects.push({ type: 'moved' })
     }
-    if (this._state === 'fall') return
+    if (this._state === 'fall' || this._state === 'jump') return
     if (this._foot.y > world.floorY + FLOOR_EPSILON) {
       // Sàn dâng lên (vd. taskbar cao hơn): đặt lại lên sàn.
       this._foot.y = world.floorY
@@ -361,7 +387,65 @@ export class PetBehavior {
   private startFalling(now: number): void {
     this.support = null
     this.fallSpeed = 0
+    this.velX = 0
     this.enter('fall', now)
+  }
+
+  /** Bề mặt cao nhất nằm giữa độ cao hiện tại và độ cao kế tiếp, ngay dưới chân tại cột `x`. */
+  private findLanding(world: World, x: number, fromY: number, toY: number): Surface | undefined {
+    return this.allSurfaces(world)
+      .filter(
+        (s) =>
+          x >= s.x1 - FLOOR_EPSILON &&
+          x <= s.x2 + FLOOR_EPSILON &&
+          s.y >= fromY - FLOOR_EPSILON &&
+          s.y <= toY + FLOOR_EPSILON
+      )
+      .sort((a, b) => a.y - b.y)[0]
+  }
+
+  private land(surface: Surface, now: number): void {
+    this._foot.y = surface.y
+    this.support = { id: surface.id, originX: surface.originX }
+    this.effects.push({ type: 'moved' }, { type: 'landed', speed: this.fallSpeed })
+    this.fallSpeed = 0
+    this.velX = 0
+    this.enter('idle', now)
+    this.stateUntil = now + SETTLE_MS
+  }
+
+  /** Gờ cửa sổ gần nhất ở phía trên trong tầm nhảy, hoặc null. Trả về điểm đáp (toạ độ chân). */
+  private findClimbTarget(world: World): Point | null {
+    let best: { point: Point; score: number } | null = null
+    for (const s of world.surfaces ?? []) {
+      if (s.id === this.support?.id) continue
+      const rise = this._foot.y - s.y
+      if (rise < MIN_CLIMB_RISE || rise > this.config.jumpMaxRise) continue
+      const margin = Math.min(LEDGE_MARGIN, (s.x2 - s.x1) / 2)
+      const x = Math.min(s.x2 - margin, Math.max(s.x1 + margin, this._foot.x))
+      const reach = Math.abs(x - this._foot.x)
+      if (reach > this.config.jumpMaxReach) continue
+      const score = reach + rise * 0.5 // ưu tiên gờ gần và thấp
+      if (!best || score < best.score) best = { point: { x, y: s.y }, score }
+    }
+    return best?.point ?? null
+  }
+
+  /**
+   * Nhảy parabol tới `target`: bay lên quá gờ JUMP_OVERSHOOT rồi rơi xuống đúng gờ.
+   * Vận tốc đứng và thời gian bay suy ra từ cùng gia tốc trọng trường với lúc rơi,
+   * vận tốc ngang = quãng đường / thời gian bay.
+   */
+  private startJump(now: number, target: Point): void {
+    const g = this.config.gravity
+    const rise = this._foot.y - target.y + JUMP_OVERSHOOT
+    const vy = -Math.sqrt(2 * g * rise)
+    const flightTime = -vy / g + Math.sqrt((2 * JUMP_OVERSHOOT) / g)
+    this.velX = (target.x - this._foot.x) / flightTime
+    this.fallSpeed = vy
+    this.support = null
+    if (Math.abs(target.x - this._foot.x) > 2) this.setFacing(target.x > this._foot.x ? 1 : -1)
+    this.enter('jump', now)
   }
 
   private allSurfaces(world: World): Surface[] {
@@ -390,6 +474,14 @@ export class PetBehavior {
   }
 
   private decideNext(now: number, world: World): void {
+    // Có gờ cửa sổ trong tầm: đôi khi nhảy lên thay vì đi dạo. Chỉ gọi random() khi thực sự có gờ để nhảy.
+    if (!this.held && this.config.wanderEnabled && this.config.climbChance > 0) {
+      const target = this.findClimbTarget(world)
+      if (target && this.random() < this.config.climbChance) {
+        this.startJump(now, target)
+        return
+      }
+    }
     if (this.held || !this.config.wanderEnabled || this.random() >= this.config.walkChance) {
       this.stateUntil = now + this.randomIdleMs()
       return

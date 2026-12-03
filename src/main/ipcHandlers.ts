@@ -113,7 +113,8 @@ const SettingsReq = z
       .strict(),
     doNotDisturbUntil: z.number().nullable(),
     autoHideFullscreen: z.boolean(),
-    walkOnWindows: z.boolean()
+    walkOnWindows: z.boolean(),
+    autoClimb: z.boolean()
   })
   .partial()
   .strict()

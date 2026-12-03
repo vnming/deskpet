@@ -123,3 +123,103 @@ describe('chỗ trống phía trên cửa sổ', () => {
     expect(ledgesForWorld(computeLedges([box('b', 100, 90, 600, 500)]), world)).toEqual([])
   })
 })
+
+describe('PetBehavior tự leo lên gờ cửa sổ', () => {
+  const FLOOR = 816
+  const world = (surfaces: Surface[]): World => ({ minX: 0, maxX: 1500, minY: 100, floorY: FLOOR, surfaces })
+  const ledge = (y: number, x1 = 450, x2 = 900, id = 'win'): Surface => ({ id, x1, x2, y, originX: x1 })
+  /** random: lần đầu cho thời gian idle ban đầu, sau đó luôn thấp (đồng ý leo). */
+  const lowRandom = (): number => 0
+  const make = (config = {}, x = 500): PetBehavior =>
+    new PetBehavior({ foot: { x, y: FLOOR } }, { climbChance: 1, jumpMaxRise: 300, jumpMaxReach: 380, ...config }, 0, lowRandom)
+  const run = (b: PetBehavior, w: World, from: number, to: number): string[] => {
+    const states = new Set<string>()
+    for (let t = from; t <= to; t += 16) {
+      b.tick(t, w)
+      states.add(b.state)
+    }
+    return [...states]
+  }
+
+  it('nhảy từ sàn lên gờ gần đó và đáp đúng lên gờ', () => {
+    const w = world([ledge(600)])
+    const b = make()
+    const states = run(b, w, 0, 6000)
+    expect(states).toContain('jump')
+    expect(b.foot.y).toBe(600)
+    expect(b.standingOnLedge).toBe(true)
+    expect(b.foot.x).toBeGreaterThanOrEqual(450)
+    expect(b.foot.x).toBeLessThanOrEqual(900)
+  })
+
+  it('nhảy cao hơn rồi mới đáp: quỹ đạo vượt qua độ cao của gờ', () => {
+    const w = world([ledge(600)])
+    const b = make()
+    let minY = Infinity
+    for (let t = 0; t <= 6000; t += 16) {
+      b.tick(t, w)
+      minY = Math.min(minY, b.foot.y)
+    }
+    expect(minY).toBeLessThan(600) // bay lên cao hơn gờ rồi rơi xuống
+    expect(minY).toBeGreaterThan(600 - 120)
+  })
+
+  it('đang bay lên thì đi xuyên qua gờ, không đáp giữa chừng', () => {
+    const w = world([ledge(700, 300, 1100), ledge(500, 300, 1100, 'high')])
+    const b = make({}, 600)
+    run(b, w, 0, 9000)
+    // Mục tiêu là gờ gần/thấp hơn (y=700); sau đó có thể nhảy tiếp lên gờ cao hơn, nhưng không bao giờ kẹt giữa chừng.
+    expect([700, 500]).toContain(b.foot.y)
+  })
+
+  it('gờ quá cao hoặc quá xa thì không nhảy', () => {
+    const tooHigh = run(make(), world([ledge(400)]), 0, 8000) // rise 416 > 300
+    expect(tooHigh).not.toContain('jump')
+    const tooFar = run(make({}, 100), world([ledge(600, 1000, 1400)]), 0, 8000) // cách ~900 > 380
+    expect(tooFar).not.toContain('jump')
+  })
+
+  it('climbChance = 0 thì không bao giờ tự leo; ledge quá thấp (≤ 24 DIP) thì không cần nhảy', () => {
+    expect(run(make({ climbChance: 0 }), world([ledge(600)]), 0, 8000)).not.toContain('jump')
+    expect(run(make(), world([ledge(800)]), 0, 8000)).not.toContain('jump')
+  })
+
+  it('tắt đi lang thang thì không tự leo', () => {
+    expect(run(make({ wanderEnabled: false }), world([ledge(600)]), 0, 8000)).not.toContain('jump')
+  })
+
+  it('gờ biến mất giữa lúc đang bay thì rơi xuống sàn', () => {
+    const b = make()
+    const withLedge = world([ledge(600)])
+    for (let t = 0; t <= 2600 && b.state !== 'jump'; t += 16) b.tick(t, withLedge)
+    expect(b.state).toBe('jump')
+    for (let t = 2700; t <= 8000; t += 16) b.tick(t, world([]))
+    expect(b.foot.y).toBe(FLOOR)
+    expect(b.state).toBe('idle')
+  })
+
+  it('quay mặt về phía gờ khi nhảy, và đáp xong thì hiệu ứng landed', () => {
+    const w = world([ledge(600, 800, 1200)])
+    const b = make({}, 500)
+    const effects: string[] = []
+    for (let t = 0; t <= 6000; t += 16) for (const e of b.tick(t, w)) effects.push(e.type)
+    expect(b.facing).toBe(1)
+    expect(effects).toContain('landed')
+  })
+
+  it('đã đứng trên gờ thì không nhảy lại chính gờ đó, nhưng có thể nhảy lên gờ cao hơn', () => {
+    const w = world([ledge(650, 450, 900, 'low'), ledge(450, 450, 900, 'up')])
+    const b = new PetBehavior({ foot: { x: 600, y: 650 } }, { climbChance: 1, jumpMaxRise: 300 }, 0, lowRandom)
+    run(b, w, 0, 9000)
+    expect(b.foot.y).toBe(450)
+  })
+})
+
+describe('giới hạn nhảy mặc định', () => {
+  it('với cấu hình mặc định, nhảy được lên gờ cách sàn ~600 DIP', () => {
+    const w: World = { minX: 0, maxX: 1500, minY: 100, floorY: 816, surfaces: [{ id: 'win', x1: 300, x2: 1100, y: 230, originX: 300 }] }
+    const b = new PetBehavior({ foot: { x: 600, y: 816 } }, { climbChance: 1 }, 0, () => 0)
+    for (let t = 0; t <= 8000; t += 16) b.tick(t, w)
+    expect(b.foot.y).toBe(230)
+  })
+})

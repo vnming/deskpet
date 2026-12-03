@@ -125,6 +125,8 @@ export interface AppSettings {
   autoHideFullscreen: boolean
   /** Cho nhân vật đứng/đi trên mép trên của cửa sổ khác. */
   walkOnWindows: boolean
+  /** Nhân vật tự nhảy lên cửa sổ gần đó (cần walkOnWindows). */
+  autoClimb: boolean
 }
 
 /** Bản vá cài đặt: các object lồng nhau (bubble, pomodoro) được gộp từng trường. */
@@ -164,7 +166,7 @@ export interface LedgeStatus {
   neededHeadroom: number | null
 }
 
-export type PetVisualState = 'idle' | 'walk' | 'talk' | 'drag' | 'fall' | 'sleep'
+export type PetVisualState = 'idle' | 'walk' | 'talk' | 'drag' | 'fall' | 'sleep' | 'jump'
 
 /** Dữ liệu cửa sổ pet cần để vẽ. */
 export interface PetViewModel {

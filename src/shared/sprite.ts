@@ -40,7 +40,7 @@ export function sheetFrameTransform(sheet: SpriteSheet, index: number): string {
 }
 
 /** Tốc độ hoạt ảnh thực tế theo trạng thái: đứng yên/nói chậm lại để tiết kiệm CPU, chuyển động thì đủ tốc độ. */
-export function sheetFpsFor(fps: number, state: 'idle' | 'walk' | 'talk' | 'drag' | 'fall' | 'sleep'): number {
+export function sheetFpsFor(fps: number, state: 'idle' | 'walk' | 'talk' | 'drag' | 'fall' | 'sleep' | 'jump'): number {
   if (state === 'sleep') return 0
   if (state === 'idle') return Math.max(1, Math.min(4, fps / 2))
   return fps

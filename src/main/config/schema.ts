@@ -73,7 +73,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   doNotDisturbUntil: null,
   lastMorningGreeting: null,
   autoHideFullscreen: true,
-  walkOnWindows: true
+  walkOnWindows: true,
+  autoClimb: true
 }
 
 const unit = z.number().min(0).max(1)
@@ -179,7 +180,8 @@ const SettingsSchema = z
       .nullable()
       .catch(null),
     autoHideFullscreen: z.boolean().catch(DEFAULT_SETTINGS.autoHideFullscreen),
-    walkOnWindows: z.boolean().catch(DEFAULT_SETTINGS.walkOnWindows)
+    walkOnWindows: z.boolean().catch(DEFAULT_SETTINGS.walkOnWindows),
+    autoClimb: z.boolean().catch(DEFAULT_SETTINGS.autoClimb)
   })
   .catch(structuredClone(DEFAULT_SETTINGS))
 

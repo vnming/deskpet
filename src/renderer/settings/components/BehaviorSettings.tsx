@@ -75,6 +75,23 @@ export function BehaviorSettings({ settings }: Props): React.JSX.Element {
       </label>
       <LedgeStatusHint enabled={settings.walkOnWindows} />
 
+      <label className="switch-row">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={settings.autoClimb}
+          disabled={!settings.walkOnWindows}
+          onChange={(e) => update({ autoClimb: e.currentTarget.checked })}
+        />
+        <span className="switch" aria-hidden="true" />
+        <span className="switch-text">
+          <span>Tự nhảy lên cửa sổ gần đó</span>
+          <span className="muted">
+            Khi rảnh, nhân vật thỉnh thoảng nhảy lên mép trên một cửa sổ ở gần (cần bật “Đứng trên cửa sổ khác”).
+          </span>
+        </span>
+      </label>
+
       <div className="field">
         <div className="field-label">
           <label htmlFor="walk-speed">Tốc độ đi</label>
