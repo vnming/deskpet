@@ -44,6 +44,16 @@ export function wanderItem(settings: AppSettings, actions: AppActions): MenuItem
   }
 }
 
+export function runItem(settings: AppSettings, actions: AppActions): MenuItemConstructorOptions {
+  return {
+    label: 'Chạy liên tục',
+    type: 'checkbox',
+    checked: settings.running,
+    enabled: settings.wanderEnabled,
+    click: (item) => actions.applySettings({ running: item.checked })
+  }
+}
+
 function formatUntil(until: number): string {
   if (until >= DND_FOREVER) return 'tới khi tắt'
   return `tới ${new Date(until).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
@@ -101,6 +111,7 @@ export function petContextMenuTemplate(
     { label: 'Bay lên', click: () => actions.petTrick(characterId, 'fly') },
     { label: 'Nhào lộn', click: () => actions.petTrick(characterId, 'flip') },
     wanderItem(config.settings, actions),
+    runItem(config.settings, actions),
     {
       label: 'Đứng trên cửa sổ khác',
       type: 'checkbox',

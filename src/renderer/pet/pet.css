@@ -188,6 +188,20 @@ body[data-placement='below'] #bubble {
   }
 }
 
+/* ---------- Chạy: nhún nhanh và mạnh hơn đi bộ ---------- */
+#pet.state-run {
+  animation: scamper 0.24s steps(2, jump-none) infinite;
+}
+
+@keyframes scamper {
+  0% {
+    transform: rotate(-4deg) scale(1, 1);
+  }
+  100% {
+    transform: rotate(4deg) scale(1, 0.92);
+  }
+}
+
 /* ---------- Bị kéo: lủng lẳng quanh điểm cầm ---------- */
 #pet.state-drag {
   transform-origin: 50% 15%;

@@ -123,6 +123,7 @@ const SettingsReq = z
     autoHideFullscreen: z.boolean(),
     walkOnWindows: z.boolean(),
     autoClimb: z.boolean(),
+    running: z.boolean(),
     autoFly: z.boolean(),
     autoFlip: z.boolean(),
     crossDisplays: z.boolean(),

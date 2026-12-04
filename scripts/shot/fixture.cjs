@@ -264,6 +264,7 @@ function createFixture(rootDir, tmpDir) {
       autoHideFullscreen: true,
       walkOnWindows: true,
       autoClimb: true,
+      running: false,
       autoFly: true,
       autoFlip: true,
       crossDisplays: true,

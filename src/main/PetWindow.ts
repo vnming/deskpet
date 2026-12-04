@@ -40,8 +40,14 @@ const STICKY_MAX_MS = 10 * 60_000
 /** Các trạng thái ở trên không: chuyển từ đây sang idle nghĩa là vừa đáp xuống. */
 const AIRBORNE: ReadonlySet<string> = new Set(['fall', 'jump', 'fly', 'flip'])
 
-function trickChances(settings: AppSettings): { flyChance: number; flipChance: number } {
-  return { flyChance: settings.autoFly ? FLY_CHANCE : 0, flipChance: settings.autoFlip ? FLIP_CHANCE : 0 }
+/** Cài đặt -> cấu hình máy trạng thái cho các động tác tự làm. Đang chạy liên tục thì không bay/lộn/leo. */
+function trickChances(settings: AppSettings): { flyChance: number; flipChance: number; running: boolean } {
+  const running = settings.running
+  return {
+    flyChance: settings.autoFly && !running ? FLY_CHANCE : 0,
+    flipChance: settings.autoFlip && !running ? FLIP_CHANCE : 0,
+    running
+  }
 }
 
 let nextSpeechId = 1
@@ -118,7 +124,7 @@ export class PetWindow {
         wanderEnabled: settings.wanderEnabled,
         walkSpeed: settings.walkSpeed,
         ...trickChances(settings),
-        climbChance: settings.autoClimb ? CLIMB_CHANCE : 0
+        climbChance: settings.autoClimb && !settings.running ? CLIMB_CHANCE : 0
       },
       performance.now()
     )
@@ -188,7 +194,7 @@ export class PetWindow {
       characterId: this.profile.id,
       imageUrl: characterAssetUrl(this.profile.id, this.profile.imageFile),
       flipped: this.displayFlipped(),
-      state: this.behavior.state,
+      state: this.behavior.state === 'walk' && this.settings.running ? 'run' : this.behavior.state,
       bubbleStyle: this.settings.bubble,
       soundVolume: this.settings.soundVolume,
       sheet: this.profile.sheet
@@ -239,7 +245,7 @@ export class PetWindow {
             wanderEnabled: settings.wanderEnabled,
             walkSpeed: settings.walkSpeed,
             ...trickChances(settings),
-            climbChance: settings.autoClimb ? CLIMB_CHANCE : 0
+            climbChance: settings.autoClimb && !settings.running ? CLIMB_CHANCE : 0
           }
         },
         performance.now()
@@ -470,7 +476,8 @@ export class PetWindow {
   private schedule(now: number): void {
     const delay = this.behavior.nextTickDelay(now)
     if (!Number.isFinite(delay)) return // ngủ: chờ sự kiện
-    const frame = this.behavior.state === 'walk' ? WALK_FRAME_MS : FRAME_MS
+    // Chạy nhanh gấp 3: cập nhật 60 khung/giây để không giật; đi bộ thì 30 là đủ.
+    const frame = this.behavior.state === 'walk' && !this.settings.running ? WALK_FRAME_MS : FRAME_MS
     this.timer = setTimeout(this.step, delay === 0 ? frame : Math.max(frame, delay))
   }
 

@@ -35,6 +35,14 @@ export function BehaviorSettings({ settings }: { settings: AppSettings }): React
       />
 
       <Switch
+        checked={settings.running}
+        disabled={!settings.wanderEnabled}
+        onChange={(running) => update({ running })}
+        label="Chạy liên tục"
+        description="Nhân vật chạy không nghỉ, nhanh gấp 3 tốc độ đi, tới mép màn hình thì quay đầu (hoặc chạy sang màn hình khác). Lúc chạy thì không tự bay, nhào lộn hay leo cửa sổ."
+      />
+
+      <Switch
         checked={settings.walkOnWindows}
         onChange={(walkOnWindows) => update({ walkOnWindows })}
         label="Đứng trên cửa sổ khác"

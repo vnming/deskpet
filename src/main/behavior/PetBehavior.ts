@@ -87,6 +87,8 @@ export interface BehaviorConfig {
   flyChance: number
   /** Xác suất tự nhào lộn mỗi lần quyết định khi đứng yên (0 = không bao giờ). */
   flipChance: number
+  /** Chạy liên tục: nhanh gấp RUN_SPEED_FACTOR lần tốc độ đi, gần như không đứng nghỉ, tới mép thì quay đầu. */
+  running: boolean
 }
 
 /** Xác suất tự leo khi bật tính năng (dùng ở PetWindow). */
@@ -112,8 +114,14 @@ export const DEFAULT_BEHAVIOR: BehaviorConfig = {
   jumpMaxRise: 640,
   jumpMaxReach: 420,
   flyChance: 0,
-  flipChance: 0
+  flipChance: 0,
+  running: false
 }
+
+/** Chạy nhanh gấp mấy lần đi bộ. */
+export const RUN_SPEED_FACTOR = 3
+/** Khi chạy: nghỉ chừng này (ms) giữa hai lượt chạy (vd. lúc quay đầu ở mép màn hình). */
+const RUN_PAUSE_MS = 250
 
 /** Nhảy vọt qua mép gờ thêm chừng này (DIP) rồi mới rơi xuống gờ: nhìn tự nhiên hơn là vừa chạm tới đã đáp. */
 const JUMP_OVERSHOOT = 36
@@ -335,7 +343,8 @@ export class PetBehavior {
 
       case 'walk': {
         const [lo, hi] = this.walkBounds(world)
-        const step = Math.min(this.walkRemaining, this.config.walkSpeed * dt)
+        const speed = this.config.running ? this.config.walkSpeed * RUN_SPEED_FACTOR : this.config.walkSpeed
+        const step = Math.min(this.walkRemaining, speed * dt)
         const nextX = this._foot.x + this._facing * step
         const clampedX = Math.min(hi, Math.max(lo, nextX))
         if (clampedX !== this._foot.x) {
@@ -695,6 +704,10 @@ export class PetBehavior {
   }
 
   private decideNext(now: number, world: World): void {
+    if (this.config.running && !this.held && this.config.wanderEnabled) {
+      this.decideRun(now, world)
+      return
+    }
     // Có gờ cửa sổ trong tầm: đôi khi nhảy lên thay vì đi dạo. Chỉ gọi random() khi thực sự có gờ để nhảy.
     // Động tác biểu diễn: chỉ gọi random() khi tính năng đang bật.
     if (!this.held && this.config.wanderEnabled) {
@@ -748,9 +761,31 @@ export class PetBehavior {
     this.enter('walk', now)
   }
 
+  /**
+   * Chạy liên tục: giữ hướng đang chạy, hết chỗ thì quay đầu. Có lối sang màn hình khác (kể cả lối xuyên mép
+   * ngoài cùng) thì hướng đó luôn còn chỗ nên nhân vật chạy vòng qua các màn hình.
+   */
+  private decideRun(now: number, world: World): void {
+    const [lo, hi] = this.walkBounds(world)
+    const beyond = (exit: WorldExit | undefined): number => (exit && !this.onLedge() ? this.config.walkMaxDistance : 0)
+    const roomLeft = this._foot.x - lo + beyond(world.exits?.left)
+    const roomRight = hi - this._foot.x + beyond(world.exits?.right)
+    const ahead = this._facing === 1 ? roomRight : roomLeft
+    const behind = this._facing === 1 ? roomLeft : roomRight
+    const direction: Facing = ahead >= 1 ? this._facing : behind >= 1 ? (-this._facing as Facing) : this._facing
+    const room = direction === this._facing ? ahead : behind
+    if (room < 1) {
+      this.stateUntil = now + RUN_PAUSE_MS // không có chỗ nào để chạy (nhân vật rộng bằng màn hình)
+      return
+    }
+    this.walkRemaining = room
+    this.setFacing(direction)
+    this.enter('walk', now)
+  }
+
   private enterIdle(now: number): void {
     this.enter('idle', now)
-    this.stateUntil = now + this.randomIdleMs()
+    this.stateUntil = now + (this.config.running && this.config.wanderEnabled ? RUN_PAUSE_MS : this.randomIdleMs())
   }
 
   private enter(next: PetState, now: number): void {
