@@ -44,6 +44,8 @@ export interface WorldExit {
   floorY: number
   /** true: sàn hiện tại nằm trong màn hình kề nên đi thẳng qua được; false: phải nhảy sang. */
   walk: boolean
+  /** Lối xuyên mép ngoài cùng: đi tới mép thì xuất hiện ngay ở mép đối diện (màn hình xa nhất phía bên kia). */
+  wrap?: boolean
 }
 
 /** Một đoạn nằm ngang nhân vật đứng được. */
@@ -343,7 +345,12 @@ export class PetBehavior {
         this.walkRemaining -= step
         const hitEdge = clampedX !== nextX
         const exit = hitEdge && !this.onLedge() ? (this._facing === 1 ? world.exits?.right : world.exits?.left) : undefined
-        if (exit && !exit.walk) {
+        if (exit?.wrap) {
+          // Đi xuyên mép ngoài cùng: hiện ra ở mép bên kia rồi đi tiếp theo hướng cũ.
+          this._foot = { x: exit.x, y: exit.floorY }
+          this.support = { id: FLOOR_ID, originX: exit.x }
+          this.effects.push({ type: 'moved' })
+        } else if (exit && !exit.walk) {
           // Màn hình kề lệch độ cao: nhảy sang sàn bên đó.
           this.startJump(now, { x: exit.x, y: exit.floorY })
         } else if (hitEdge && this.onLedge() && this.random() < this.config.edgeHopChance) {

@@ -83,7 +83,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoClimb: true,
   autoFly: true,
   autoFlip: true,
-  crossDisplays: true
+  crossDisplays: true,
+  wrapDisplays: true
 }
 
 const unit = z.number().min(0).max(1)
@@ -196,7 +197,8 @@ const SettingsSchema = z
     autoClimb: z.boolean().catch(DEFAULT_SETTINGS.autoClimb),
     autoFly: z.boolean().catch(DEFAULT_SETTINGS.autoFly),
     autoFlip: z.boolean().catch(DEFAULT_SETTINGS.autoFlip),
-    crossDisplays: z.boolean().catch(DEFAULT_SETTINGS.crossDisplays)
+    crossDisplays: z.boolean().catch(DEFAULT_SETTINGS.crossDisplays),
+    wrapDisplays: z.boolean().catch(DEFAULT_SETTINGS.wrapDisplays)
   })
   .catch(structuredClone(DEFAULT_SETTINGS))
 

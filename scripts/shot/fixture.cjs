@@ -266,7 +266,8 @@ function createFixture(rootDir, tmpDir) {
       autoClimb: true,
       autoFly: true,
       autoFlip: true,
-      crossDisplays: true
+      crossDisplays: true,
+      wrapDisplays: true
     },
     reminders: [
       reminder('r1', 'Họp nhóm lúc 9 giờ sáng, nhớ mang laptop.', {

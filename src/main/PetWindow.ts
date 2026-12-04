@@ -531,7 +531,7 @@ export class PetWindow {
     const scale = this.scale()
     const plain = worldFor(profile, area, scale)
     const base = this.settings.crossDisplays
-      ? { ...plain, exits: exitsFor(profile, area, this.screens.getAllWorkAreas(), scale) }
+      ? { ...plain, exits: exitsFor(profile, area, this.screens.getAllWorkAreas(), scale, this.settings.wrapDisplays) }
       : plain
     return this.ledges.length > 0 ? { ...base, surfaces: ledgesForWorld(this.ledges, base) } : base
   }

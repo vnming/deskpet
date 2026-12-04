@@ -73,6 +73,14 @@ export function BehaviorSettings({ settings }: { settings: AppSettings }): React
         description="Khi máy có nhiều màn hình đặt cạnh nhau, nhân vật tự đi qua mép nối (hoặc nhảy sang nếu hai màn hình lệch độ cao)."
       />
 
+      <Switch
+        checked={settings.wrapDisplays}
+        disabled={!settings.crossDisplays}
+        onChange={(wrapDisplays) => update({ wrapDisplays })}
+        label="Đi xuyên mép ngoài cùng"
+        description="Đi tới tận cùng bên phải của màn hình ngoài cùng thì xuất hiện ở tận cùng bên trái màn hình ngoài cùng phía bên kia, và ngược lại (cần từ 2 màn hình)."
+      />
+
       <Select
         label="Ngủ khi bạn rời máy"
         value={settings.sleepAfterMinutes}

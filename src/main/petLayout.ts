@@ -179,7 +179,8 @@ export function exitsFor(
   profile: LayoutProfile,
   area: Rect,
   areas: readonly Rect[],
-  scale = profile.scale
+  scale = profile.scale,
+  wrap = false
 ): NonNullable<World['exits']> {
   const here = worldFor(profile, area, scale)
   const exits: NonNullable<World['exits']> = {}
@@ -197,5 +198,40 @@ export function exitsFor(
       if (!exits.left || there.floorY > exits.left.floorY) exits.left = { x, floorY: there.floorY, walk }
     }
   }
+  if (wrap) addWrapExits(profile, area, areas, scale, exits)
   return exits
+}
+
+/**
+ * Đi xuyên mép ngoài cùng: màn hình nằm tận cùng bên phải (mép phải xa nhất trong cả bàn làm việc) có lối
+ * "xuyên" sang tận cùng bên trái của màn hình nằm xa nhất bên trái, và ngược lại. Cần ít nhất 2 màn hình.
+ */
+function addWrapExits(
+  profile: LayoutProfile,
+  area: Rect,
+  areas: readonly Rect[],
+  scale: number,
+  exits: NonNullable<World['exits']>
+): void {
+  if (areas.length < 2) return
+  const right = (r: Rect): number => r.x + r.width
+  const farRight = Math.max(...areas.map(right))
+  const farLeft = Math.min(...areas.map((r) => r.x))
+  const same = (r: Rect): boolean => r.x === area.x && r.y === area.y && r.width === area.width && r.height === area.height
+  // Nhiều màn hình cùng nằm ngoài cùng (xếp chồng dọc): chọn cái có đáy thấp nhất, gần taskbar quen thuộc nhất.
+  const lowest = (list: Rect[]): Rect | undefined => list.sort((a, b) => right(b) - right(a) || b.y + b.height - (a.y + a.height))[0]
+  if (!exits.right && Math.abs(right(area) - farRight) <= ADJACENT_TOLERANCE) {
+    const target = lowest(areas.filter((r) => !same(r) && Math.abs(r.x - farLeft) <= ADJACENT_TOLERANCE))
+    if (target) {
+      const there = worldFor(profile, target, scale)
+      exits.right = { x: there.minX, floorY: there.floorY, walk: false, wrap: true }
+    }
+  }
+  if (!exits.left && Math.abs(area.x - farLeft) <= ADJACENT_TOLERANCE) {
+    const target = lowest(areas.filter((r) => !same(r) && Math.abs(right(r) - farRight) <= ADJACENT_TOLERANCE))
+    if (target) {
+      const there = worldFor(profile, target, scale)
+      exits.left = { x: there.maxX, floorY: there.floorY, walk: false, wrap: true }
+    }
+  }
 }

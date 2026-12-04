@@ -125,7 +125,8 @@ const SettingsReq = z
     autoClimb: z.boolean(),
     autoFly: z.boolean(),
     autoFlip: z.boolean(),
-    crossDisplays: z.boolean()
+    crossDisplays: z.boolean(),
+    wrapDisplays: z.boolean()
   })
   .partial()
   .strict()
