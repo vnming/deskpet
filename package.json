@@ -1,6 +1,6 @@
 {
   "name": "deskpet",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Thú cưng trên desktop cho Windows",
   "private": true,
   "main": "./out/main/index.js",
