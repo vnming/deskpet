@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const electron = vi.hoisted(() => ({ app: { isPackaged: true } }))
 vi.mock('electron', () => electron)
+const spawn = vi.hoisted(() => vi.fn(() => ({ unref: () => undefined })))
+vi.mock('node:child_process', () => ({ spawn }))
 const { Uninstaller } = await import('../src/main/Uninstaller')
 
 let dir: string
@@ -41,5 +43,24 @@ describe('Uninstaller', () => {
     writeFileSync(join(dir, 'Uninstall DeskPet.exe'), '')
     electron.app.isPackaged = false
     expect(new Uninstaller().supported).toBe(false)
+  })
+})
+
+describe('Uninstaller.run', () => {
+  it('báo cho trình gỡ biết đã chọn dữ liệu trong app (bỏ qua trang chọn của NSIS)', () => {
+    writeFileSync(join(dir, 'Uninstall DeskPet.exe'), '')
+    vi.useFakeTimers()
+    try {
+      const quit = vi.fn()
+      const u = new Uninstaller()
+      expect(u.run(quit)).toEqual({ ok: true })
+      expect(spawn).toHaveBeenLastCalledWith(u.path, ['--from-app'], expect.anything())
+      u.run(quit, true)
+      expect(spawn).toHaveBeenLastCalledWith(u.path, ['--from-app', '--delete-app-data'], expect.anything())
+      vi.runAllTimers()
+      expect(quit).toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

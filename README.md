@@ -18,7 +18,7 @@ Trạng thái: **Phase 0–6** (hoàn tất)
 2. Bộ cài chưa được ký số nên Windows SmartScreen có thể báo "Windows đã bảo vệ PC của bạn": bấm **Thông tin thêm** → **Vẫn chạy**.
 3. Chọn thư mục cài (mặc định `%LOCALAPPDATA%\Programs\DeskPet`), không cần quyền quản trị. Bộ cài tạo lối tắt ở Desktop và Start Menu, rồi mở DeskPet.
 
-Dữ liệu (cấu hình, ảnh nhân vật đã import, lịch nhắc) nằm ở `%APPDATA%\deskpet` và **được giữ lại khi gỡ cài đặt**, nên cài lại không mất gì. Muốn xoá sạch thì xoá thư mục đó sau khi gỡ. Gỡ cài đặt cũng xoá mục "Khởi động cùng Windows" nếu đang bật.
+Dữ liệu (cấu hình, ảnh nhân vật đã import, lịch nhắc) nằm ở `%APPDATA%\deskpet`. Khi gỡ cài đặt, dù bằng nút **Gỡ cài đặt** trong Cài đặt → Giới thiệu hay từ Windows (Settings → Apps), đều có bước chọn dữ liệu muốn xoá: nhân vật đã import, lịch nhắc việc, cài đặt, bộ nhớ đệm. Mặc định không chọn gì, dữ liệu được giữ lại nên cài lại không mất gì; chọn cả 4 mục thì thư mục dữ liệu bị xoá sạch. Gỡ cài đặt cũng xoá mục "Khởi động cùng Windows" nếu đang bật.
 
 DeskPet không dùng mạng: không telemetry, không tự cập nhật, font và icon đều đóng gói sẵn.
 
@@ -48,7 +48,7 @@ Cấu hình ở `electron-builder.yml` (bộ cài tiếng Việt, cài cho ngư�
 - `koffi` là module native: được để ngoài asar (`asarUnpack`) và dùng bản dựng sẵn cho win32-x64 (`npmRebuild: false`).
 - `dependencies` chỉ còn thứ main cần lúc chạy (`image-size`, `koffi`, `zod`); React, font, icon và electron-store đã được bundle nên nằm ở `devDependencies`.
 - `appId` = `com.deskpet.app` phải trùng `app.setAppUserModelId` để thông báo Windows hiện đúng tên/icon.
-- `build/installer.nsh` xoá mục khởi động cùng Windows khi gỡ cài đặt.
+- `build/installer.nsh` thêm trang "Dữ liệu của DeskPet" vào trình gỡ (lưu UTF-8 có BOM) và xoá mục khởi động cùng Windows. Phần dữ liệu chọn lẻ được xoá bằng `DeskPet.exe --deskpet-cleanup=<danh sách>` trước khi xoá file chương trình; mở từ trong app thì trình gỡ nhận `--from-app` và bỏ qua trang này.
 - Lần build đầu, electron-builder tải Electron và NSIS về bộ nhớ đệm (cần mạng lúc build, app thì không).
 
 Lần đầu chạy, app tạo nhân vật mặc định "Mèo Cam". Click vào icon ở khay hệ thống để mở Cài đặt; chuột phải để có menu nhanh (ẩn/hiện, đổi nhân vật, tạm dừng đi lại, khởi động cùng Windows, thoát).

@@ -23,7 +23,9 @@ export class Uninstaller {
   run(quit: () => void, deleteAppData = false): { ok: true } | { ok: false; error: string } {
     if (!this.path) return { ok: false, error: 'Bản này không được cài bằng bộ cài nên không có trình gỡ cài đặt.' }
     try {
-      spawn(this.path, deleteAppData ? ['--delete-app-data'] : [], { detached: true, stdio: 'ignore' }).unref()
+      // --from-app: đã chọn dữ liệu cần xoá trong app nên trình gỡ bỏ qua trang chọn của nó (build/installer.nsh).
+      const args = deleteAppData ? ['--from-app', '--delete-app-data'] : ['--from-app']
+      spawn(this.path, args, { detached: true, stdio: 'ignore' }).unref()
     } catch (err) {
       console.error('[uninstall]', err)
       return { ok: false, error: 'Không mở được trình gỡ cài đặt.' }

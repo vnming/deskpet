@@ -6,8 +6,8 @@ import type { AppSettings, SettingsPatch } from '../shared/types'
 import { registerAssetScheme, installAssetProtocol } from './assetProtocol'
 import { AutoStart } from './AutoStart'
 import { CharacterImporter } from './CharacterImporter'
+import { allChosen, clearUserData, parseCleanupArg } from './dataCleanup'
 import { createElectronStoreBackend } from './config/electronStoreBackend'
-import { DEFAULT_SETTINGS } from './config/schema'
 import { ConfigStore } from './ConfigStore'
 import { FullscreenWatcher } from './fullscreen'
 import { IdleWatcher } from './IdleWatcher'
@@ -27,7 +27,20 @@ import { TrayService } from './TrayService'
 
 const DEFAULT_CHARACTER_NAME = 'Mèo Cam'
 
-if (!app.requestSingleInstanceLock()) {
+const cleanupChoices = parseCleanupArg(process.argv)
+
+if (cleanupChoices) {
+  // Trình gỡ NSIS gọi: chỉ xoá dữ liệu đã chọn rồi thoát, không mở cửa sổ nào.
+  app
+    .whenReady()
+    .then(() => clearUserData(cleanupChoices, {
+      store: new ConfigStore(createElectronStoreBackend()),
+      importer: new CharacterImporter(charactersRoot()),
+      session: session.defaultSession
+    }))
+    .catch((err: unknown) => console.error('[cleanup]', err))
+    .finally(() => app.exit(0))
+} else if (!app.requestSingleInstanceLock()) {
   // Đã có một bản đang chạy: bản đó sẽ nhận sự kiện 'second-instance' và mở Cài đặt.
   app.quit()
 } else {
@@ -190,21 +203,9 @@ async function bootstrap(): Promise<void> {
     appInfo: { version: app.getVersion(), autoStartSupported: autoStart.supported, uninstallSupported: uninstaller.supported },
     uninstall: async (choices) => {
       if (!uninstaller.supported) return uninstaller.run(() => app.quit())
-      const all = choices.characters && choices.reminders && choices.settings && choices.cache
+      const all = allChosen(choices)
       // Chọn hết: để trình gỡ xoá cả thư mục dữ liệu sau khi app đóng (sạch cả file đang bị khoá).
-      if (!all) {
-        if (choices.characters) for (const c of store.get().characters) await removeCharacter(c.id)
-        if (choices.reminders) for (const r of store.get().reminders) store.removeReminder(r.id)
-        if (choices.settings) {
-          store.updateSettings(structuredClone(DEFAULT_SETTINGS))
-          store.setPomodoro(null)
-        }
-        if (choices.cache) {
-          await session.defaultSession.clearCache()
-          await session.defaultSession.clearCodeCaches({})
-          await session.defaultSession.clearStorageData({ storages: ['localstorage', 'cachestorage', 'shadercache', 'serviceworkers'] })
-        }
-      }
+      if (!all) await clearUserData(choices, { store, importer, session: session.defaultSession })
       return uninstaller.run(() => app.quit(), all)
     },
     getLedgeStatus: () => {
