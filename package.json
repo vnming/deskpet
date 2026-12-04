@@ -1,6 +1,6 @@
 {
   "name": "deskpet",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Thú cưng trên desktop cho Windows",
   "private": true,
   "main": "./out/main/index.js",
@@ -17,8 +17,8 @@
     "test:watch": "node scripts/vitest.mjs",
     "gen:assets": "node scripts/gen-default-pet.mjs",
     "shots": "electron scripts/shoot-settings.cjs",
-    "dist": "npm run build && electron-builder --win nsis --x64",
-    "dist:dir": "npm run build && electron-builder --win dir --x64"
+    "dist": "npm run build && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/dist.mjs nsis",
+    "dist:dir": "npm run build && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/dist.mjs dir"
   },
   "dependencies": {
     "image-size": "^2.3.0",

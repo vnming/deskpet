@@ -1,4 +1,4 @@
-# Đóng gói DeskPet thành bộ cài NSIS cho Windows (x64). Chạy: npm run dist  →  dist/DeskPet-Setup-<version>.exe
+# Đóng gói DeskPet thành bộ cài NSIS cho Windows (x64). Chạy: npm run dist  →  dist/DeskPet-Setup-v<phiên bản>.exe (xem scripts/dist.mjs)
 appId: com.deskpet.app # trùng app.setAppUserModelId trong src/main/index.ts (thông báo Windows, lối tắt)
 productName: DeskPet
 copyright: Copyright © 2026 Minh
@@ -55,7 +55,8 @@ nsis:
   installerLanguages:
     - vi_VN
   include: build/installer.nsh
-  artifactName: DeskPet-Setup-${version}.${ext}
+  # scripts/dist.mjs ghi đè bằng nhãn ngắn (v0.3, v1.2, v2); dòng này chỉ dùng khi gọi electron-builder trực tiếp.
+  artifactName: DeskPet-Setup-v${version}.${ext}
   uninstallDisplayName: DeskPet
 
 # Không có tự cập nhật (app không dùng mạng): không sinh app-update.yml.

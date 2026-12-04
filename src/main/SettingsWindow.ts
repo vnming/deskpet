@@ -1,8 +1,9 @@
 // Cửa sổ Cài đặt (React). Đóng cửa sổ chỉ huỷ cửa sổ, app vẫn chạy dưới khay.
-import { BrowserWindow, nativeTheme } from 'electron'
+import { BrowserWindow, app, nativeTheme } from 'electron'
 import { THEME_WINDOW_BACKGROUND } from '../shared/constants'
 import type { EventMap } from '../shared/ipc'
 import type { ThemeMode } from '../shared/types'
+import { versionLabel } from '../shared/version'
 import { loadRendererPage, preloadPath } from './paths'
 
 export class SettingsWindow {
@@ -36,7 +37,7 @@ export class SettingsWindow {
       show: false,
       // Dùng thanh tiêu đề của Windows (màu sáng/tối theo nativeTheme.themeSource); không cho phóng to.
       maximizable: false,
-      title: 'DeskPet – Cài đặt',
+      title: `DeskPet ${versionLabel(app.getVersion())} – Cài đặt`,
       icon: this.iconPath,
       autoHideMenuBar: true,
       backgroundColor: this.backgroundColor(),
@@ -48,6 +49,8 @@ export class SettingsWindow {
       }
     })
     win.setMenu(null)
+    // Giữ tiêu đề có số phiên bản: không cho <title> của trang ghi đè.
+    win.on('page-title-updated', (event) => event.preventDefault())
     win.once('ready-to-show', () => win.show())
     win.on('closed', () => {
       if (this.win === win) this.win = null

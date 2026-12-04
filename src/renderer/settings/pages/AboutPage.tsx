@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { AppInfo } from '../../../shared/ipc'
 import { Page } from '../components/layout/Page'
 import type { UninstallChoices } from '../../../shared/types'
+import { versionLabel } from '../../../shared/version'
 import { Button, Card, Checkbox, ChibiFace, Modal, Tag, Toast, useToast } from '../components/ui'
 import styles from './AboutPage.module.css'
 
@@ -44,7 +45,7 @@ export function AboutPage({ appInfo }: { appInfo: AppInfo | null }): React.JSX.E
           <ChibiFace size={112} />
           <div className={styles.heroText}>
             <h3 className={styles.name}>DeskPet</h3>
-            {appInfo && <Tag tone="primary">Phiên bản {appInfo.version}</Tag>}
+            {appInfo && <Tag tone="primary">Phiên bản {versionLabel(appInfo.version)}</Tag>}
             <p className={styles.tagline}>
               Một bạn thú nhỏ sống trên màn hình của bạn: đi dạo trên taskbar, đứng trên cửa sổ, nhắc việc và trò chuyện
               bằng tiếng Việt.

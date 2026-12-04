@@ -14,7 +14,7 @@ Trạng thái: **Phase 0–6** (hoàn tất)
 
 ## Cài đặt (người dùng)
 
-1. Chạy `DeskPet-Setup-<phiên bản>.exe`.
+1. Chạy `DeskPet-Setup-v<phiên bản>.exe` (vd. `DeskPet-Setup-v0.3.exe`).
 2. Bộ cài chưa được ký số nên Windows SmartScreen có thể báo "Windows đã bảo vệ PC của bạn": bấm **Thông tin thêm** → **Vẫn chạy**.
 3. Chọn thư mục cài (mặc định `%LOCALAPPDATA%\Programs\DeskPet`), không cần quyền quản trị. Bộ cài tạo lối tắt ở Desktop và Start Menu, rồi mở DeskPet.
 
@@ -39,9 +39,11 @@ npm run shots        # chụp ảnh từng trang Cài đặt ở hai chế độ
 ## Đóng gói bộ cài
 
 ```bash
-npm run dist         # build + bộ cài NSIS: dist/DeskPet-Setup-<phiên bản>.exe
+npm run dist         # build + bộ cài NSIS: dist/DeskPet-Setup-v<phiên bản>.exe
 npm run dist:dir     # chỉ tạo bản chạy được không cần cài: dist/win-unpacked/DeskPet.exe
 ```
+
+Phiên bản lấy từ `version` trong `package.json` (đổi bằng `npm version <số> --no-git-tag-version`). Nhãn hiển thị bỏ số 0 thừa ở cuối (`0.3.0` thành `v0.3`, `2.0.0` thành `v2`) và xuất hiện ở tên bộ cài, tiêu đề cửa sổ Cài đặt, chú thích icon khay và tab Giới thiệu.
 
 Cấu hình ở `electron-builder.yml` (bộ cài tiếng Việt, cài cho người dùng hiện tại, cho đổi thư mục cài). Lưu ý khi đóng gói:
 

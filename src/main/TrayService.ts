@@ -1,6 +1,7 @@
 // Icon khay hệ thống + menu nhanh.
-import { Menu, Tray, nativeImage, type MenuItemConstructorOptions } from 'electron'
+import { Menu, Tray, app, nativeImage, type MenuItemConstructorOptions } from 'electron'
 import type { AppConfig } from '../shared/types'
+import { versionLabel } from '../shared/version'
 import { characterSwitchItems, doNotDisturbItem, pomodoroItem, wanderItem, type AppActions } from './menus'
 
 export class TrayService {
@@ -16,7 +17,7 @@ export class TrayService {
     if (this.tray) return
     const icon = nativeImage.createFromPath(this.iconPath).resize({ width: 16, height: 16 })
     this.tray = new Tray(icon)
-    this.tray.setToolTip('DeskPet')
+    this.tray.setToolTip(`DeskPet ${versionLabel(app.getVersion())}`)
     this.tray.on('click', () => this.actions.openSettings())
     this.refresh(config)
   }
