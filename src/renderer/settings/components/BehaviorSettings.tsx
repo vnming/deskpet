@@ -55,7 +55,7 @@ export function BehaviorSettings({ settings }: { settings: AppSettings }): React
         disabled={!settings.wanderEnabled}
         onChange={(autoFly) => update({ autoFly })}
         label="Tự bay"
-        description="Khi rảnh, nhân vật thỉnh thoảng bay lên, lượn một lúc rồi hạ xuống (có thể đáp lên cửa sổ). Bảo bay ngay: chuột phải vào nhân vật → Bay lên."
+        description="Khi rảnh, nhân vật thỉnh thoảng bay lên cao, lượn một lúc rồi rơi xuống (có thể đáp lên cửa sổ). Bảo bay ngay: chuột phải vào nhân vật → Bay lên."
       />
 
       <Switch

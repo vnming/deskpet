@@ -9,7 +9,7 @@
 //   drag  – đang bị kéo bằng chuột
 //   fall  – rơi tự do cho tới khi chạm sàn
 //   jump  – nhảy theo quỹ đạo parabol lên một gờ cửa sổ ở trên (tự leo)
-//   fly   – bay lên, lượn một lúc rồi hạ xuống chậm (đáp được lên gờ cửa sổ)
+//   fly   – bay lên cao, lượn một lúc rồi rơi xuống như rơi tự do (đáp được lên gờ cửa sổ)
 //   flip  – nhảy lên, lộn một vòng trên không rồi đáp xuống gần chỗ cũ
 //   sleep – ngủ khi người dùng rảnh lâu
 import type { Point } from '../../shared/types'
@@ -119,15 +119,16 @@ const JUMP_OVERSHOOT = 36
 const STEP_UP = 24
 /** Nhảy lên sàn cao hơn: đáp cách chỗ đứng chừng này theo hướng đang đi. */
 const HOP_ACROSS = 40
-/** Bay: lên cao từ FLY_MIN_RISE tới FLY_MAX_RISE (DIP) so với chân; không đủ FLY_MIN_RISE chỗ trống thì thôi bay. */
-const FLY_MIN_RISE = 80
-const FLY_MAX_RISE = 260
-/** Tốc độ bay lên / hạ xuống (DIP/giây): hạ chậm như đang lượn. */
-const FLY_UP_SPEED = 150
-const FLY_DOWN_SPEED = 90
+/** Bay: lên cao từ FLY_MIN_RISE tới FLY_MAX_RISE (DIP) so với chân, không quá mép trên vùng làm việc. */
+const FLY_MIN_RISE = 250
+const FLY_MAX_RISE = 550
+/** Chỗ trống phía trên ít hơn mức này (DIP) thì thôi bay. */
+const FLY_MIN_ROOM = 80
+/** Tốc độ bay lên (DIP/giây). Lượn xong thì rơi tự do như khi thả nhân vật. */
+const FLY_UP_SPEED = 220
 /** Thời gian lượn trên cao (ms). */
-const FLY_HOVER_MIN_MS = 1200
-const FLY_HOVER_MAX_MS = 2800
+const FLY_HOVER_MIN_MS = 3500
+const FLY_HOVER_MAX_MS = 7000
 /** Tốc độ trôi ngang khi bay, tính theo tốc độ đi. */
 const FLY_DRIFT = 0.8
 /** Nhào lộn: thời gian một vòng (khớp với animation xoay ở renderer, nhận qua hiệu ứng flipStarted). */
@@ -191,7 +192,7 @@ export class PetBehavior {
   private support: { id: string; originX: number } | null = null
   /** Động tác được yêu cầu từ ngoài, thực hiện ở tick kế tiếp (cần World). */
   private pendingTrick: Trick | null = null
-  private fly: { phase: 'up' | 'hover' | 'down'; targetY: number; hoverUntil: number } | null = null
+  private fly: { phase: 'up' | 'hover'; targetY: number; hoverUntil: number } | null = null
   private flip: { start: number; from: Point; toX: number; height: number } | null = null
   private effects: BehaviorEffect[] = []
 
@@ -439,10 +440,7 @@ export class PetBehavior {
       this._foot.y = world.minY
       this.effects.push({ type: 'moved' })
     }
-    const descending =
-      this._state === 'fall' ||
-      (this._state === 'jump' && this.fallSpeed > 0) ||
-      (this._state === 'fly' && this.fly?.phase === 'down')
+    const descending = this._state === 'fall' || (this._state === 'jump' && this.fallSpeed > 0)
     if (descending && this._foot.y > world.floorY + FLOOR_EPSILON) {
       // Lưới an toàn: đang rơi (hoặc nhảy xuống) mà đã quá sàn, vd. ở dải mép nối hai màn hình ngoài khoảng x của sàn,
       // thì đáp xuống sàn ngay thay vì rơi mãi ra ngoài màn hình.
@@ -520,7 +518,7 @@ export class PetBehavior {
   /** Bay lên tới độ cao ngẫu nhiên (không quá mép trên vùng làm việc), trôi ngang theo hướng đang nhìn. */
   private startFly(now: number, world: World): void {
     const room = this._foot.y - world.minY
-    if (room < FLY_MIN_RISE) {
+    if (room < FLY_MIN_ROOM) {
       this.enterIdle(now)
       return
     }
@@ -552,19 +550,11 @@ export class PetBehavior {
         fly.phase = 'hover'
         fly.hoverUntil = now + FLY_HOVER_MIN_MS + this.random() * (FLY_HOVER_MAX_MS - FLY_HOVER_MIN_MS)
       }
-    } else if (fly.phase === 'hover') {
-      if (now >= fly.hoverUntil) fly.phase = 'down'
-    } else {
-      const nextY = y + FLY_DOWN_SPEED * dt
-      const landing = this.findLanding(world, x, y, nextY)
-      if (landing) {
-        this._foot.x = x
-        this.fallSpeed = FLY_DOWN_SPEED
-        this.fly = null
-        this.land(landing, now)
-        return
-      }
-      y = nextY
+    } else if (now >= fly.hoverUntil) {
+      // Lượn xong: rơi tự do, cùng gia tốc với khi thả nhân vật từ trên cao.
+      this.fly = null
+      this.startFalling(now)
+      return
     }
     if (x !== this._foot.x || y !== this._foot.y) {
       this._foot = { x, y }

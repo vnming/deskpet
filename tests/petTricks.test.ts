@@ -18,7 +18,7 @@ function run(b: PetBehavior, from: number, until: number, w: World = world): Beh
 const onFloor = { foot: { x: 900, y: 1000 } }
 
 describe('bay', () => {
-  it('bay lên, lượn rồi hạ xuống đáp lại sàn', () => {
+  it('bay lên, lượn rồi rơi tự do xuống sàn', () => {
     const b = new PetBehavior(onFloor, {}, 0, sequence(0))
     b.send({ type: 'trick', trick: 'fly' }, 0)
     b.tick(0, world)
@@ -31,9 +31,13 @@ describe('bay', () => {
       b.tick(t, world)
       highest = Math.min(highest, b.foot.y)
     }
-    expect(highest).toBeCloseTo(1000 - 80, 0) // random 0 = FLY_MIN_RISE
+    expect(highest).toBeCloseTo(1000 - 250, 0) // random 0 = FLY_MIN_RISE
+    expect(b.state).toBe('fall')
+    const effects = run(b, t, t + 3000)
     expect(b.state).toBe('idle')
     expect(b.foot.y).toBe(1000)
+    const landed = effects.find((e) => e.type === 'landed')
+    expect(landed && landed.type === 'landed' && landed.speed).toBeGreaterThan(1000) // rơi nhanh như thả từ trên cao
   })
 
   it('không đủ chỗ phía trên thì không bay', () => {
@@ -43,7 +47,7 @@ describe('bay', () => {
     expect(b.state).toBe('idle')
   })
 
-  it('hạ xuống thì đáp được lên gờ cửa sổ bên dưới', () => {
+  it('rơi xuống thì đáp được lên gờ cửa sổ bên dưới', () => {
     const ledge = { id: 'w1', x1: 600, x2: 1400, y: 950, originX: 600 }
     const w: World = { ...world, surfaces: [ledge] }
     const b = new PetBehavior(onFloor, {}, 0, sequence(0))
