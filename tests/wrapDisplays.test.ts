@@ -26,9 +26,17 @@ describe('exitsFor wrap', () => {
     expect(exitsFor(profile, A, [A, B], 1, true).right?.wrap).toBeUndefined()
   })
 
-  it('tắt tuỳ chọn hoặc chỉ có 1 màn hình: không có lối xuyên', () => {
+  it('tắt tuỳ chọn: không có lối xuyên', () => {
     expect(exitsFor(profile, B, [A, B]).right).toBeUndefined()
-    expect(exitsFor(profile, A, [A], 1, true)).toEqual({})
+    expect(exitsFor(profile, A, [A])).toEqual({})
+  })
+
+  it('chỉ có 1 màn hình: xuyên sang mép đối diện của chính nó', () => {
+    const { minX, maxX, floorY } = worldFor(profile, A)
+    expect(exitsFor(profile, A, [A], 1, true)).toEqual({
+      right: { x: minX, floorY, walk: false, wrap: true },
+      left: { x: maxX, floorY, walk: false, wrap: true }
+    })
   })
 
   it('ba màn hình: màn giữa không có lối xuyên', () => {
@@ -79,6 +87,22 @@ describe('PetBehavior wrap', () => {
     for (let t = 2500; t < 8000; t += 16) b.tick(t, world(b.foot.x))
     expect(b.foot.x).toBeGreaterThan(B.x)
     expect(b.foot.x).toBeLessThan(worldFor(profile, B).maxX - 100)
+  })
+})
+
+describe('một màn hình', () => {
+  const { minX, maxX } = worldFor(profile, A)
+  const world: World = { ...worldFor(profile, A), exits: exitsFor(profile, A, [A], 1, true) }
+
+  it.each([
+    { facing: 1 as const, from: maxX - 20, side: 'trái' },
+    { facing: -1 as const, from: minX + 20, side: 'phải' }
+  ])('chạy tới mép thì hiện ra ở bên $side, giữ hướng', ({ facing, from }) => {
+    const b = new PetBehavior({ foot: { x: from, y: 1040 }, facing }, { walkSpeed: 100, running: true }, 0, () => 0.5)
+    for (let t = 5000; t < 6000; t += 16) b.tick(t, world)
+    expect(Math.abs(b.foot.x - from)).toBeGreaterThan(1500)
+    expect(b.foot.y).toBe(1040)
+    expect(b.facing).toBe(facing)
   })
 })
 

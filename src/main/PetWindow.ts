@@ -536,9 +536,9 @@ export class PetWindow {
     const profile = this.layoutProfile()
     const scale = this.scale()
     const plain = worldFor(profile, area, scale)
-    const base = this.settings.crossDisplays
-      ? { ...plain, exits: exitsFor(profile, area, this.screens.getAllWorkAreas(), scale, this.settings.wrapDisplays) }
-      : plain
+    // Tắt "Đi sang màn hình khác": chỉ xét màn hình đang đứng, "đi xuyên" khi đó là xuyên trong chính màn hình này.
+    const areas = this.settings.crossDisplays ? this.screens.getAllWorkAreas() : [area]
+    const base = { ...plain, exits: exitsFor(profile, area, areas, scale, this.settings.wrapDisplays) }
     return this.ledges.length > 0 ? { ...base, surfaces: ledgesForWorld(this.ledges, base) } : base
   }
 

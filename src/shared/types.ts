@@ -151,7 +151,7 @@ export interface AppSettings {
   autoFlip: boolean
   /** Nhân vật tự đi (hoặc nhảy) sang màn hình kề bên khi có nhiều màn hình. */
   crossDisplays: boolean
-  /** Đi tới tận cùng bên phải/trái của cả dãy màn hình thì xuất hiện ở tận cùng phía bên kia (cần crossDisplays). */
+  /** Đi tới tận cùng bên phải/trái của cả dãy màn hình thì xuất hiện ở tận cùng phía bên kia (tắt crossDisplays thì chỉ trong màn hình đang đứng). */
   wrapDisplays: boolean
 }
 

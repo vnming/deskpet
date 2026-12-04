@@ -83,10 +83,9 @@ export function BehaviorSettings({ settings }: { settings: AppSettings }): React
 
       <Switch
         checked={settings.wrapDisplays}
-        disabled={!settings.crossDisplays}
         onChange={(wrapDisplays) => update({ wrapDisplays })}
-        label="Đi xuyên mép ngoài cùng"
-        description="Đi tới tận cùng bên phải của màn hình ngoài cùng thì xuất hiện ở tận cùng bên trái màn hình ngoài cùng phía bên kia, và ngược lại (cần từ 2 màn hình)."
+        label="Đi xuyên mép màn hình"
+        description="Đi tới tận cùng bên phải thì xuất hiện ở tận cùng bên trái, và ngược lại. Có nhiều màn hình (và bật “Đi sang màn hình khác”) thì tính theo mép ngoài cùng của cả dãy màn hình."
       />
 
       <Select
