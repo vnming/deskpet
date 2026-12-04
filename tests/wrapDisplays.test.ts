@@ -81,3 +81,59 @@ describe('PetBehavior wrap', () => {
     expect(b.foot.x).toBeLessThan(worldFor(profile, B).maxX - 100)
   })
 })
+
+describe('bay và nhào lộn qua màn hình', () => {
+  const areas = [A, B]
+  function world(x: number): World {
+    const area = x < B.x ? A : B
+    return { ...worldFor(profile, area), exits: exitsFor(profile, area, areas, 1, true) }
+  }
+
+  it('bay tới tận cùng bên phải màn phải thì hiện ra ở tận cùng bên trái màn trái, vẫn trên cao', () => {
+    const right = worldFor(profile, B).maxX
+    const b = new PetBehavior({ foot: { x: right - 10, y: 1040 } }, { walkSpeed: 200 }, 0, () => 0)
+    b.send({ type: 'trick', trick: 'fly' }, 0)
+    let wrappedHigh = false
+    for (let t = 0; t < 2000; t += 16) {
+      b.tick(t, world(b.foot.x))
+      if (b.foot.x < B.x && b.foot.y < 1000) wrappedHigh = true
+    }
+    expect(wrappedHigh).toBe(true)
+    expect(b.state).toBe('fly')
+  })
+
+  it('bay qua mép nối giữa hai màn hình thay vì quay đầu', () => {
+    const edge = worldFor(profile, A).maxX
+    const b = new PetBehavior({ foot: { x: edge - 10, y: 1040 } }, { walkSpeed: 200 }, 0, () => 0)
+    b.send({ type: 'trick', trick: 'fly' }, 0)
+    for (let t = 0; t < 2000; t += 16) b.tick(t, world(b.foot.x))
+    expect(b.foot.x).toBeGreaterThan(B.x)
+    expect(b.facing).toBe(1)
+  })
+
+  it('đang chạy mà lộn vòng ở tận cùng bên phải thì đáp xuống bên màn trái', () => {
+    const right = worldFor(profile, B).maxX
+    const b = new PetBehavior({ foot: { x: right - 20, y: 1040 } }, { walkSpeed: 100, running: true }, 0, () => 0)
+    b.send({ type: 'trick', trick: 'flip' }, 0)
+    for (let t = 0; t < 1500; t += 16) {
+      b.tick(t, world(b.foot.x))
+      if (b.state !== 'flip' && t > 100) break
+    }
+    expect(b.foot.x).toBeLessThan(B.x)
+    expect(b.foot.y).toBe(1040)
+  })
+
+  it('đang chạy thì thỉnh thoảng tự bay và tự lộn vòng giữa chừng', () => {
+    let seed = 7
+    const random = (): number => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+    const b = new PetBehavior({ foot: { x: 900, y: 1040 } }, { running: true, flyChance: 0.1, flipChance: 0.1 }, 0, random)
+    const seen = new Set<string>()
+    for (let t = 0; t < 5 * 60_000; t += 16) {
+      b.tick(t, world(b.foot.x))
+      seen.add(b.state)
+    }
+    expect(seen).toContain('fly')
+    expect(seen).toContain('flip')
+    expect(seen).toContain('walk')
+  })
+})

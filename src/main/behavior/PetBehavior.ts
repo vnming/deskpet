@@ -122,6 +122,12 @@ export const DEFAULT_BEHAVIOR: BehaviorConfig = {
 export const RUN_SPEED_FACTOR = 3
 /** Khi chạy: nghỉ chừng này (ms) giữa hai lượt chạy (vd. lúc quay đầu ở mép màn hình). */
 const RUN_PAUSE_MS = 250
+/**
+ * Đang chạy thì động tác xảy ra giữa chừng: mỗi giây có xác suất flyChance × RUN_FLY_RATE (bay) và
+ * flipChance × RUN_FLIP_RATE (nhào lộn). Với chance 0.1: bay khoảng 30 giây một lần, lộn khoảng 12 giây một lần.
+ */
+const RUN_FLY_RATE = 0.3
+const RUN_FLIP_RATE = 0.8
 
 /** Nhảy vọt qua mép gờ thêm chừng này (DIP) rồi mới rơi xuống gờ: nhìn tự nhiên hơn là vừa chạm tới đã đáp. */
 const JUMP_OVERSHOOT = 36
@@ -343,8 +349,8 @@ export class PetBehavior {
 
       case 'walk': {
         const [lo, hi] = this.walkBounds(world)
-        const speed = this.config.running ? this.config.walkSpeed * RUN_SPEED_FACTOR : this.config.walkSpeed
-        const step = Math.min(this.walkRemaining, speed * dt)
+        if (this.config.running && this.maybeTrickWhileRunning(now, dt, world)) break
+        const step = Math.min(this.walkRemaining, this.moveSpeed() * dt)
         const nextX = this._foot.x + this._facing * step
         const clampedX = Math.min(hi, Math.max(lo, nextX))
         if (clampedX !== this._foot.x) {
@@ -445,7 +451,7 @@ export class PetBehavior {
   private keepInsideWorld(world: World, now: number): void {
     // Đang rơi thì phải nằm trên sàn (kể cả vừa sang màn hình kề cao hơn, chân còn ở dải mép) để chắc chắn đáp xuống.
     const [minX, maxX] =
-      this._state === 'fall' ? this.floorRange(world) : this._state === 'fly' ? [world.minX, world.maxX] : this.xRange(world)
+      this._state === 'fall' ? this.floorRange(world) : this.xRange(world)
     const x = Math.min(maxX, Math.max(minX, this._foot.x))
     if (x !== this._foot.x) {
       this._foot.x = x
@@ -540,7 +546,7 @@ export class PetBehavior {
     }
     const rise = Math.min(room, FLY_MIN_RISE + this.random() * (FLY_MAX_RISE - FLY_MIN_RISE))
     this.fly = { phase: 'up', targetY: this._foot.y - rise, hoverUntil: 0 }
-    this.velX = this._facing * this.config.walkSpeed * FLY_DRIFT
+    this.velX = this._facing * this.moveSpeed() * FLY_DRIFT
     this.fallSpeed = 0
     this.support = null
     this.enter('fly', now)
@@ -552,12 +558,24 @@ export class PetBehavior {
       this.startFalling(now)
       return
     }
-    // Trôi ngang; chạm mép màn hình thì quay đầu.
+    // Trôi ngang. Tới mép: có màn hình kề thì bay sang (tick sau World đổi theo vị trí chân), có lối xuyên mép
+    // ngoài cùng thì hiện ra ở mép bên kia ở cùng độ cao so với sàn, không có gì thì quay đầu.
+    const [lo, hi] = this.xRange(world)
     let x = this._foot.x + this.velX * dt
-    if (x <= world.minX || x >= world.maxX) {
-      x = Math.min(world.maxX, Math.max(world.minX, x))
-      this.velX = -this.velX
-      this.setFacing(this.velX > 0 ? 1 : -1)
+    if (x >= hi || x <= lo) {
+      const exit = x >= hi ? world.exits?.right : world.exits?.left
+      if (exit?.wrap) {
+        const dy = exit.floorY - world.floorY
+        x = exit.x
+        this._foot.y += dy
+        fly.targetY += dy
+      } else {
+        x = Math.min(hi, Math.max(lo, x))
+        if (!exit) {
+          this.velX = -this.velX
+          this.setFacing(this.velX > 0 ? 1 : -1)
+        }
+      }
     }
     let y = this._foot.y
     if (fly.phase === 'up') {
@@ -585,8 +603,12 @@ export class PetBehavior {
       this.enterIdle(now)
       return
     }
+    // Đang chạy: lộn mà vẫn lao tới với tốc độ chạy. Hướng đó có lối xuyên mép thì không chặn ở mép (lộn xuyên qua).
+    const advance = this.config.running ? (this.moveSpeed() * FLIP_DURATION_MS) / 1000 : FLIP_ADVANCE
     const [lo, hi] = this.walkBounds(world)
-    const toX = Math.min(hi, Math.max(lo, this._foot.x + this._facing * FLIP_ADVANCE))
+    const exit = this.onLedge() ? undefined : this._facing === 1 ? world.exits?.right : world.exits?.left
+    const wanted = this._foot.x + this._facing * advance
+    const toX = exit?.wrap ? wanted : Math.min(hi, Math.max(lo, wanted))
     this.flip = { start: now, from: { ...this._foot }, toX, height }
     this.support = null
     this.enter('flip', now)
@@ -601,7 +623,16 @@ export class PetBehavior {
     }
     const p = Math.min(1, (now - flip.start) / FLIP_DURATION_MS)
     // Parabol theo thời gian: đỉnh ở giữa, về lại độ cao ban đầu khi p = 1.
-    const x = flip.from.x + (flip.toX - flip.from.x) * p
+    let x = flip.from.x + (flip.toX - flip.from.x) * p
+    // Lộn qua mép ngoài cùng: dời cả quỹ đạo sang mép bên kia (và sàn bên đó), lộn tiếp từ đó.
+    const [lo, hi] = this.floorRange(world)
+    const exit = x > hi ? world.exits?.right : x < lo ? world.exits?.left : undefined
+    if (exit?.wrap) {
+      const dx = exit.x - (x > hi ? hi : lo)
+      flip.from = { x: flip.from.x + dx, y: flip.from.y + exit.floorY - world.floorY }
+      flip.toX += dx
+      x += dx
+    }
     const y = flip.from.y - 4 * flip.height * p * (1 - p)
     this._foot = { x, y }
     this.effects.push({ type: 'moved' })
@@ -624,7 +655,26 @@ export class PetBehavior {
     this.fallSpeed = 0
     this.velX = 0
     this.enter('idle', now)
-    this.stateUntil = now + SETTLE_MS
+    this.stateUntil = now + (this.config.running && this.config.wanderEnabled ? RUN_PAUSE_MS : SETTLE_MS)
+  }
+
+  /** Tốc độ ngang hiện tại (DIP/giây): đi bộ, hoặc nhanh gấp RUN_SPEED_FACTOR khi chạy. */
+  private moveSpeed(): number {
+    return this.config.running ? this.config.walkSpeed * RUN_SPEED_FACTOR : this.config.walkSpeed
+  }
+
+  /** Đang chạy: thỉnh thoảng bay lên hoặc lộn một vòng mà không dừng lại. Trả về true nếu đã bắt đầu động tác. */
+  private maybeTrickWhileRunning(now: number, dt: number, world: World): boolean {
+    if (this.held || !this.config.wanderEnabled) return false
+    if (this.config.flyChance > 0 && this.random() < this.config.flyChance * RUN_FLY_RATE * dt) {
+      this.startFly(now, world)
+      return true
+    }
+    if (this.config.flipChance > 0 && this.random() < this.config.flipChance * RUN_FLIP_RATE * dt) {
+      this.startFlip(now, world)
+      return true
+    }
+    return false
   }
 
   /** Gờ cửa sổ gần nhất ở phía trên trong tầm nhảy, hoặc null. Trả về điểm đáp (toạ độ chân). */

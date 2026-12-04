@@ -39,7 +39,7 @@ export function BehaviorSettings({ settings }: { settings: AppSettings }): React
         disabled={!settings.wanderEnabled}
         onChange={(running) => update({ running })}
         label="Chạy liên tục"
-        description="Nhân vật chạy không nghỉ, nhanh gấp 3 tốc độ đi, tới mép màn hình thì quay đầu (hoặc chạy sang màn hình khác). Lúc chạy thì không tự bay, nhào lộn hay leo cửa sổ."
+        description="Nhân vật chạy không nghỉ, nhanh gấp 3 tốc độ đi, tới mép màn hình thì quay đầu (hoặc chạy sang màn hình khác). Đang chạy vẫn thỉnh thoảng bay hoặc lộn vòng (nếu bật bên dưới), nhưng không leo cửa sổ."
       />
 
       <Switch

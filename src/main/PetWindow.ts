@@ -40,13 +40,12 @@ const STICKY_MAX_MS = 10 * 60_000
 /** Các trạng thái ở trên không: chuyển từ đây sang idle nghĩa là vừa đáp xuống. */
 const AIRBORNE: ReadonlySet<string> = new Set(['fall', 'jump', 'fly', 'flip'])
 
-/** Cài đặt -> cấu hình máy trạng thái cho các động tác tự làm. Đang chạy liên tục thì không bay/lộn/leo. */
+/** Cài đặt -> cấu hình máy trạng thái cho các động tác tự làm (đang chạy vẫn bay/lộn, chỉ không leo cửa sổ). */
 function trickChances(settings: AppSettings): { flyChance: number; flipChance: number; running: boolean } {
-  const running = settings.running
   return {
-    flyChance: settings.autoFly && !running ? FLY_CHANCE : 0,
-    flipChance: settings.autoFlip && !running ? FLIP_CHANCE : 0,
-    running
+    flyChance: settings.autoFly ? FLY_CHANCE : 0,
+    flipChance: settings.autoFlip ? FLIP_CHANCE : 0,
+    running: settings.running
   }
 }
 
