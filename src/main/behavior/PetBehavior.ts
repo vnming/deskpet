@@ -9,10 +9,15 @@
 //   drag  – đang bị kéo bằng chuột
 //   fall  – rơi tự do cho tới khi chạm sàn
 //   jump  – nhảy theo quỹ đạo parabol lên một gờ cửa sổ ở trên (tự leo)
+//   fly   – bay lên, lượn một lúc rồi hạ xuống chậm (đáp được lên gờ cửa sổ)
+//   flip  – nhảy lên, lộn một vòng trên không rồi đáp xuống gần chỗ cũ
 //   sleep – ngủ khi người dùng rảnh lâu
 import type { Point } from '../../shared/types'
 
-export type PetState = 'idle' | 'walk' | 'talk' | 'drag' | 'fall' | 'sleep' | 'jump'
+export type PetState = 'idle' | 'walk' | 'talk' | 'drag' | 'fall' | 'sleep' | 'jump' | 'fly' | 'flip'
+
+/** Động tác biểu diễn: bay hoặc nhào lộn. */
+export type Trick = 'fly' | 'flip'
 
 /** 1 = nhìn sang phải, -1 = nhìn sang trái. */
 export type Facing = 1 | -1
@@ -76,10 +81,17 @@ export interface BehaviorConfig {
   jumpMaxRise: number
   /** Nhảy ngang tối đa bao nhiêu DIP tới mép gần nhất của gờ. */
   jumpMaxReach: number
+  /** Xác suất tự bay mỗi lần quyết định khi đứng yên (0 = không bao giờ). */
+  flyChance: number
+  /** Xác suất tự nhào lộn mỗi lần quyết định khi đứng yên (0 = không bao giờ). */
+  flipChance: number
 }
 
 /** Xác suất tự leo khi bật tính năng (dùng ở PetWindow). */
 export const CLIMB_CHANCE = 0.4
+/** Xác suất tự bay / tự nhào lộn khi bật tính năng (dùng ở PetWindow). */
+export const FLY_CHANCE = 0.1
+export const FLIP_CHANCE = 0.1
 
 export const DEFAULT_BEHAVIOR: BehaviorConfig = {
   wanderEnabled: true,
@@ -96,7 +108,9 @@ export const DEFAULT_BEHAVIOR: BehaviorConfig = {
   climbChance: 0,
   // Nhân vật hoạt hình nên nhảy rất cao được: cửa sổ thường nằm cách sàn taskbar vài trăm DIP.
   jumpMaxRise: 640,
-  jumpMaxReach: 420
+  jumpMaxReach: 420,
+  flyChance: 0,
+  flipChance: 0
 }
 
 /** Nhảy vọt qua mép gờ thêm chừng này (DIP) rồi mới rơi xuống gờ: nhìn tự nhiên hơn là vừa chạm tới đã đáp. */
@@ -105,6 +119,22 @@ const JUMP_OVERSHOOT = 36
 const STEP_UP = 24
 /** Nhảy lên sàn cao hơn: đáp cách chỗ đứng chừng này theo hướng đang đi. */
 const HOP_ACROSS = 40
+/** Bay: lên cao từ FLY_MIN_RISE tới FLY_MAX_RISE (DIP) so với chân; không đủ FLY_MIN_RISE chỗ trống thì thôi bay. */
+const FLY_MIN_RISE = 80
+const FLY_MAX_RISE = 260
+/** Tốc độ bay lên / hạ xuống (DIP/giây): hạ chậm như đang lượn. */
+const FLY_UP_SPEED = 150
+const FLY_DOWN_SPEED = 90
+/** Thời gian lượn trên cao (ms). */
+const FLY_HOVER_MIN_MS = 1200
+const FLY_HOVER_MAX_MS = 2800
+/** Tốc độ trôi ngang khi bay, tính theo tốc độ đi. */
+const FLY_DRIFT = 0.8
+/** Nhào lộn: thời gian một vòng (khớp với animation xoay ở renderer, nhận qua hiệu ứng flipStarted). */
+export const FLIP_DURATION_MS = 750
+/** Độ cao đỉnh cú nhào lộn (DIP) và quãng nhích tới trước. */
+const FLIP_HEIGHT = 120
+const FLIP_ADVANCE = 36
 /** Gờ thấp hơn mức này so với chân thì không cần nhảy. */
 const MIN_CLIMB_RISE = 24
 /** Chừa mép gờ khi chọn điểm đáp (DIP), để không đáp sát mép rồi rơi ngay. */
@@ -123,6 +153,8 @@ export type BehaviorEvent =
   | { type: 'quiet' }
   /** Giữ nhân vật đứng yên (vd. khi menu chuột phải đang mở). */
   | { type: 'hold'; held: boolean }
+  /** Làm động tác ngay (từ menu chuột phải). Chỉ khi đang đứng, đi hoặc nói. */
+  | { type: 'trick'; trick: Trick }
 
 export type BehaviorEffect =
   | { type: 'stateChanged'; from: PetState; to: PetState }
@@ -132,6 +164,8 @@ export type BehaviorEffect =
   | { type: 'landed'; speed: number }
   /** Bắt đầu một lượt nói/phản ứng (kể cả khi đang nói dở). */
   | { type: 'talkStarted' }
+  /** Bắt đầu lộn một vòng: renderer xoay ảnh theo `direction` trong `durationMs`. */
+  | { type: 'flipStarted'; direction: Facing; durationMs: number }
 
 /** Độ lệch cho phép khi so sánh với mặt sàn (DIP). */
 const FLOOR_EPSILON = 0.5
@@ -155,6 +189,10 @@ export class PetBehavior {
   private held = false
   /** Bề mặt đang đứng (sàn hoặc gờ cửa sổ). */
   private support: { id: string; originX: number } | null = null
+  /** Động tác được yêu cầu từ ngoài, thực hiện ở tick kế tiếp (cần World). */
+  private pendingTrick: Trick | null = null
+  private fly: { phase: 'up' | 'hover' | 'down'; targetY: number; hoverUntil: number } | null = null
+  private flip: { start: number; from: Point; toX: number; height: number } | null = null
   private effects: BehaviorEffect[] = []
 
   constructor(
@@ -184,7 +222,7 @@ export class PetBehavior {
 
   /** Đang đứng trên gờ cửa sổ (không phải sàn). */
   get standingOnLedge(): boolean {
-    return this._state !== 'fall' && this._state !== 'jump' && this._state !== 'drag' && this.onLedge()
+    return !this.airborne() && this._state !== 'drag' && this.onLedge()
   }
 
   getConfig(): BehaviorConfig {
@@ -195,13 +233,16 @@ export class PetBehavior {
   send(event: BehaviorEvent, now: number): BehaviorEffect[] {
     switch (event.type) {
       case 'talk':
-        if (this._state === 'drag' || this._state === 'fall' || this._state === 'jump') break
+        if (this._state === 'drag' || this.airborne()) break
         this.enter('talk', now)
         this.stateUntil = now + (event.durationMs ?? this.config.talkDurationMs)
         this.effects.push({ type: 'talkStarted' })
         break
 
       case 'dragStart':
+        this.fly = null
+        this.flip = null
+        this.pendingTrick = null
         this.fallSpeed = 0
         this.velX = 0
         this.walkRemaining = 0
@@ -247,6 +288,13 @@ export class PetBehavior {
         if (this.held && this._state === 'walk') this.enterIdle(now)
         break
 
+      case 'trick':
+        if (this._state !== 'idle' && this._state !== 'walk' && this._state !== 'talk') break
+        this.pendingTrick = event.trick
+        this.enter('idle', now)
+        this.stateUntil = now
+        break
+
       case 'configure':
         this.config = { ...this.config, ...event.config }
         if (!this.config.wanderEnabled && this._state === 'walk') this.enter('idle', now)
@@ -265,7 +313,21 @@ export class PetBehavior {
 
     switch (this._state) {
       case 'idle':
-        if (now >= this.stateUntil) this.decideNext(now, world)
+        if (now >= this.stateUntil) {
+          const trick = this.pendingTrick
+          this.pendingTrick = null
+          if (trick === 'fly') this.startFly(now, world)
+          else if (trick === 'flip') this.startFlip(now, world)
+          else this.decideNext(now, world)
+        }
+        break
+
+      case 'fly':
+        this.tickFly(now, dt, world)
+        break
+
+      case 'flip':
+        this.tickFlip(now, world)
         break
 
       case 'walk': {
@@ -343,6 +405,8 @@ export class PetBehavior {
       case 'walk':
       case 'fall':
       case 'jump':
+      case 'fly':
+      case 'flip':
       case 'drag':
         return 0
       case 'idle':
@@ -363,7 +427,8 @@ export class PetBehavior {
   /** Sàn hoặc màn hình thay đổi: giữ nhân vật trong vùng hợp lệ. */
   private keepInsideWorld(world: World, now: number): void {
     // Đang rơi thì phải nằm trên sàn (kể cả vừa sang màn hình kề cao hơn, chân còn ở dải mép) để chắc chắn đáp xuống.
-    const [minX, maxX] = this._state === 'fall' ? this.floorRange(world) : this.xRange(world)
+    const [minX, maxX] =
+      this._state === 'fall' ? this.floorRange(world) : this._state === 'fly' ? [world.minX, world.maxX] : this.xRange(world)
     const x = Math.min(maxX, Math.max(minX, this._foot.x))
     if (x !== this._foot.x) {
       this._foot.x = x
@@ -374,7 +439,10 @@ export class PetBehavior {
       this._foot.y = world.minY
       this.effects.push({ type: 'moved' })
     }
-    const descending = this._state === 'fall' || (this._state === 'jump' && this.fallSpeed > 0)
+    const descending =
+      this._state === 'fall' ||
+      (this._state === 'jump' && this.fallSpeed > 0) ||
+      (this._state === 'fly' && this.fly?.phase === 'down')
     if (descending && this._foot.y > world.floorY + FLOOR_EPSILON) {
       // Lưới an toàn: đang rơi (hoặc nhảy xuống) mà đã quá sàn, vd. ở dải mép nối hai màn hình ngoài khoảng x của sàn,
       // thì đáp xuống sàn ngay thay vì rơi mãi ra ngoài màn hình.
@@ -383,7 +451,7 @@ export class PetBehavior {
       this.land({ id: FLOOR_ID, x1: lo, x2: hi, y: world.floorY, originX: world.minX }, now)
       return
     }
-    if (this._state === 'fall' || this._state === 'jump') return
+    if (this.airborne()) return
     if (this._foot.y > world.floorY + FLOOR_EPSILON) {
       // Vừa đi qua mép nối sang màn hình kề có sàn cao hơn hẳn (chân còn ở dải mép, ngoài [minX, maxX]): nhảy lên
       // thay vì dịch tức thời. Sàn đổi vì lý do khác (taskbar cao lên) thì đặt thẳng lên như cũ.
@@ -442,6 +510,105 @@ export class PetBehavior {
           s.y <= toY + FLOOR_EPSILON
       )
       .sort((a, b) => a.y - b.y)[0]
+  }
+
+  /** Đang ở trên không (không bám bề mặt nào). */
+  private airborne(): boolean {
+    return this._state === 'fall' || this._state === 'jump' || this._state === 'fly' || this._state === 'flip'
+  }
+
+  /** Bay lên tới độ cao ngẫu nhiên (không quá mép trên vùng làm việc), trôi ngang theo hướng đang nhìn. */
+  private startFly(now: number, world: World): void {
+    const room = this._foot.y - world.minY
+    if (room < FLY_MIN_RISE) {
+      this.enterIdle(now)
+      return
+    }
+    const rise = Math.min(room, FLY_MIN_RISE + this.random() * (FLY_MAX_RISE - FLY_MIN_RISE))
+    this.fly = { phase: 'up', targetY: this._foot.y - rise, hoverUntil: 0 }
+    this.velX = this._facing * this.config.walkSpeed * FLY_DRIFT
+    this.fallSpeed = 0
+    this.support = null
+    this.enter('fly', now)
+  }
+
+  private tickFly(now: number, dt: number, world: World): void {
+    const fly = this.fly
+    if (!fly) {
+      this.startFalling(now)
+      return
+    }
+    // Trôi ngang; chạm mép màn hình thì quay đầu.
+    let x = this._foot.x + this.velX * dt
+    if (x <= world.minX || x >= world.maxX) {
+      x = Math.min(world.maxX, Math.max(world.minX, x))
+      this.velX = -this.velX
+      this.setFacing(this.velX > 0 ? 1 : -1)
+    }
+    let y = this._foot.y
+    if (fly.phase === 'up') {
+      y = Math.max(fly.targetY, y - FLY_UP_SPEED * dt)
+      if (y <= fly.targetY) {
+        fly.phase = 'hover'
+        fly.hoverUntil = now + FLY_HOVER_MIN_MS + this.random() * (FLY_HOVER_MAX_MS - FLY_HOVER_MIN_MS)
+      }
+    } else if (fly.phase === 'hover') {
+      if (now >= fly.hoverUntil) fly.phase = 'down'
+    } else {
+      const nextY = y + FLY_DOWN_SPEED * dt
+      const landing = this.findLanding(world, x, y, nextY)
+      if (landing) {
+        this._foot.x = x
+        this.fallSpeed = FLY_DOWN_SPEED
+        this.fly = null
+        this.land(landing, now)
+        return
+      }
+      y = nextY
+    }
+    if (x !== this._foot.x || y !== this._foot.y) {
+      this._foot = { x, y }
+      this.effects.push({ type: 'moved' })
+    }
+  }
+
+  /** Nhảy thẳng lên, lộn một vòng rồi đáp xuống cách chỗ cũ một chút theo hướng đang nhìn. */
+  private startFlip(now: number, world: World): void {
+    const height = Math.min(FLIP_HEIGHT, this._foot.y - world.minY)
+    if (height < FLIP_HEIGHT / 3) {
+      this.enterIdle(now)
+      return
+    }
+    const [lo, hi] = this.walkBounds(world)
+    const toX = Math.min(hi, Math.max(lo, this._foot.x + this._facing * FLIP_ADVANCE))
+    this.flip = { start: now, from: { ...this._foot }, toX, height }
+    this.support = null
+    this.enter('flip', now)
+    this.effects.push({ type: 'flipStarted', direction: this._facing, durationMs: FLIP_DURATION_MS })
+  }
+
+  private tickFlip(now: number, world: World): void {
+    const flip = this.flip
+    if (!flip) {
+      this.startFalling(now)
+      return
+    }
+    const p = Math.min(1, (now - flip.start) / FLIP_DURATION_MS)
+    // Parabol theo thời gian: đỉnh ở giữa, về lại độ cao ban đầu khi p = 1.
+    const x = flip.from.x + (flip.toX - flip.from.x) * p
+    const y = flip.from.y - 4 * flip.height * p * (1 - p)
+    this._foot = { x, y }
+    this.effects.push({ type: 'moved' })
+    if (p < 1) return
+    this.flip = null
+    const surface = this.surfaceAt(world, x, y)
+    if (surface) {
+      // Vận tốc lúc chạm của parabol trên, để renderer nhún khi tiếp đất.
+      this.fallSpeed = (4 * flip.height) / (FLIP_DURATION_MS / 1000)
+      this.land(surface, now)
+    } else {
+      this.startFalling(now) // gờ đã biến mất trong lúc lộn
+    }
   }
 
   private land(surface: Surface, now: number): void {
@@ -532,6 +699,17 @@ export class PetBehavior {
 
   private decideNext(now: number, world: World): void {
     // Có gờ cửa sổ trong tầm: đôi khi nhảy lên thay vì đi dạo. Chỉ gọi random() khi thực sự có gờ để nhảy.
+    // Động tác biểu diễn: chỉ gọi random() khi tính năng đang bật.
+    if (!this.held && this.config.wanderEnabled) {
+      if (this.config.flyChance > 0 && this.random() < this.config.flyChance) {
+        this.startFly(now, world)
+        return
+      }
+      if (this.config.flipChance > 0 && this.random() < this.config.flipChance) {
+        this.startFlip(now, world)
+        return
+      }
+    }
     if (!this.held && this.config.wanderEnabled && this.config.climbChance > 0) {
       const target = this.findClimbTarget(world)
       if (target && this.random() < this.config.climbChance) {

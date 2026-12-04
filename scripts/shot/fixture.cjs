@@ -264,6 +264,8 @@ function createFixture(rootDir, tmpDir) {
       autoHideFullscreen: true,
       walkOnWindows: true,
       autoClimb: true,
+      autoFly: true,
+      autoFlip: true,
       crossDisplays: true
     },
     reminders: [

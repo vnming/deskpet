@@ -81,6 +81,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoHideFullscreen: true,
   walkOnWindows: true,
   autoClimb: true,
+  autoFly: true,
+  autoFlip: true,
   crossDisplays: true
 }
 
@@ -192,6 +194,8 @@ const SettingsSchema = z
     autoHideFullscreen: z.boolean().catch(DEFAULT_SETTINGS.autoHideFullscreen),
     walkOnWindows: z.boolean().catch(DEFAULT_SETTINGS.walkOnWindows),
     autoClimb: z.boolean().catch(DEFAULT_SETTINGS.autoClimb),
+    autoFly: z.boolean().catch(DEFAULT_SETTINGS.autoFly),
+    autoFlip: z.boolean().catch(DEFAULT_SETTINGS.autoFlip),
     crossDisplays: z.boolean().catch(DEFAULT_SETTINGS.crossDisplays)
   })
   .catch(structuredClone(DEFAULT_SETTINGS))

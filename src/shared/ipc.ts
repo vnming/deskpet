@@ -112,6 +112,8 @@ export type PetInput =
 export type PetEffect =
   | { type: 'landed'; speed: number }
   | { type: 'talk' }
+  /** Lộn một vòng: xoay ảnh 360° theo hướng `direction` (1 = sang phải) trong `durationMs`. */
+  | { type: 'flip'; direction: 1 | -1; durationMs: number }
   /** Main vừa đặt lại chế độ chuột xuyên (ẩn tạm/hiện lại): renderer phải đồng bộ trạng thái. */
   | { type: 'resetMouse' }
 

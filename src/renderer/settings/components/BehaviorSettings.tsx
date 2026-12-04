@@ -51,6 +51,22 @@ export function BehaviorSettings({ settings }: { settings: AppSettings }): React
       />
 
       <Switch
+        checked={settings.autoFly}
+        disabled={!settings.wanderEnabled}
+        onChange={(autoFly) => update({ autoFly })}
+        label="Tự bay"
+        description="Khi rảnh, nhân vật thỉnh thoảng bay lên, lượn một lúc rồi hạ xuống (có thể đáp lên cửa sổ). Bảo bay ngay: chuột phải vào nhân vật → Bay lên."
+      />
+
+      <Switch
+        checked={settings.autoFlip}
+        disabled={!settings.wanderEnabled}
+        onChange={(autoFlip) => update({ autoFlip })}
+        label="Tự nhào lộn"
+        description="Khi rảnh, nhân vật thỉnh thoảng nhảy lên lộn một vòng rồi đáp xuống. Bảo nhào lộn ngay: chuột phải vào nhân vật → Nhào lộn."
+      />
+
+      <Switch
         checked={settings.crossDisplays}
         onChange={(crossDisplays) => update({ crossDisplays })}
         label="Đi sang màn hình khác"

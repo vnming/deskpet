@@ -17,7 +17,16 @@ import type {
   Point,
   SpeechRequest
 } from '../shared/types'
-import { CLIMB_CHANCE, PetBehavior, type BehaviorEffect, type Surface, type World } from './behavior/PetBehavior'
+import {
+  CLIMB_CHANCE,
+  FLIP_CHANCE,
+  FLY_CHANCE,
+  PetBehavior,
+  type BehaviorEffect,
+  type Surface,
+  type Trick,
+  type World
+} from './behavior/PetBehavior'
 import { ledgesForWorld } from './ledges'
 import { HEADROOM_CLIP, boundsForFoot, defaultFoot, exitsFor, placeBubble, worldFor, type Rect, type Size } from './petLayout'
 import { loadRendererPage, preloadPath } from './paths'
@@ -28,6 +37,12 @@ const FRAME_MS = 1000 / 60
 const WALK_FRAME_MS = 1000 / 30
 /** Bong bóng nhắc việc tự đóng sau khoảng này nếu không ai bấm (vẫn còn thông báo Windows). */
 const STICKY_MAX_MS = 10 * 60_000
+/** Các trạng thái ở trên không: chuyển từ đây sang idle nghĩa là vừa đáp xuống. */
+const AIRBORNE: ReadonlySet<string> = new Set(['fall', 'jump', 'fly', 'flip'])
+
+function trickChances(settings: AppSettings): { flyChance: number; flipChance: number } {
+  return { flyChance: settings.autoFly ? FLY_CHANCE : 0, flipChance: settings.autoFlip ? FLIP_CHANCE : 0 }
+}
 
 let nextSpeechId = 1
 
@@ -102,6 +117,7 @@ export class PetWindow {
       {
         wanderEnabled: settings.wanderEnabled,
         walkSpeed: settings.walkSpeed,
+        ...trickChances(settings),
         climbChance: settings.autoClimb ? CLIMB_CHANCE : 0
       },
       performance.now()
@@ -206,6 +222,12 @@ export class PetWindow {
     this.kick()
   }
 
+  /** Làm động tác ngay (menu chuột phải). Bỏ qua nếu đang bị kéo, đang rơi hoặc đang ngủ. */
+  trick(trick: Trick): void {
+    this.apply(this.behavior.send({ type: 'trick', trick }, performance.now()))
+    this.kick()
+  }
+
   applySettings(settings: AppSettings): void {
     const chatChanged = settings.chatIntervalMinutes !== this.settings.chatIntervalMinutes
     this.settings = settings
@@ -216,6 +238,7 @@ export class PetWindow {
           config: {
             wanderEnabled: settings.wanderEnabled,
             walkSpeed: settings.walkSpeed,
+            ...trickChances(settings),
             climbChance: settings.autoClimb ? CLIMB_CHANCE : 0
           }
         },
@@ -466,7 +489,7 @@ export class PetWindow {
           break
         case 'stateChanged':
           viewChanged = true
-          if ((effect.from === 'fall' || effect.from === 'jump') && effect.to === 'idle') this.hooks.onRest(this)
+          if (AIRBORNE.has(effect.from) && effect.to === 'idle') this.hooks.onRest(this)
           // Nói xong mà người dùng vẫn đang rời máy: ngủ tiếp.
           if (effect.from === 'talk' && effect.to === 'idle' && this.userIdle) {
             this.apply(this.behavior.send({ type: 'userIdle' }, performance.now()))
@@ -477,6 +500,9 @@ export class PetWindow {
           break
         case 'talkStarted':
           this.sendEffect({ type: 'talk' })
+          break
+        case 'flipStarted':
+          this.sendEffect({ type: 'flip', direction: effect.direction, durationMs: effect.durationMs })
           break
       }
     }

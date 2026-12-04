@@ -208,6 +208,23 @@ body[data-placement='below'] #bubble {
   transform: scale(0.92, 1.06);
 }
 
+/* ---------- Bay: chao cánh nhẹ quanh tâm (co lại chút để góc ảnh không bị cắt khi nghiêng) ---------- */
+#pet.state-fly {
+  transform-origin: 50% 50%;
+  animation: flutter 0.7s steps(6, jump-none) infinite alternate;
+}
+
+@keyframes flutter {
+  from {
+    transform: rotate(-5deg) scale(0.93);
+  }
+  to {
+    transform: rotate(5deg) scale(0.93, 0.9);
+  }
+}
+
+/* Nhào lộn: phần xoay chạy bằng Web Animations trong main.ts (cần kích thước ảnh để tính mức thu nhỏ). */
+
 /* ---------- Rơi: thon người lại ---------- */
 #pet.state-fall {
   transform: scale(0.88, 1);

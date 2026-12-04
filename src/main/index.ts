@@ -183,6 +183,7 @@ async function bootstrap(): Promise<void> {
       store.setCharacterShown(id, shown)
     },
     updateCharacter: (id, patch) => store.updateCharacter(id, patch),
+    petTrick: (id, trick) => pets.trick(id, trick),
     pomodoro: (action) => {
       if (action === 'start') reminders.pomodoroStart()
       else if (action === 'stop') reminders.pomodoroStop()

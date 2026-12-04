@@ -205,12 +205,42 @@ pet.addEventListener('animationend', (e) => {
   if (e.animationName === 'squash' || e.animationName === 'hop') pet.classList.remove('squash', 'hop')
 })
 
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+/**
+ * Lộn một vòng quanh tâm ảnh. Cửa sổ vừa khít ảnh nên khi xoay, ảnh được thu nhỏ đúng mức để các góc
+ * không bị cắt: ở góc θ, hình chữ nhật w×h xoay chiếm (w|cosθ| + h|sinθ|) × (w|sinθ| + h|cosθ|).
+ */
+function playFlip(direction: 1 | -1, durationMs: number): void {
+  if (reducedMotion.matches) return
+  const w = pet.offsetWidth
+  const h = pet.offsetHeight
+  if (w === 0 || h === 0) return
+  const STEPS = 16
+  const keyframes: Keyframe[] = []
+  for (let i = 0; i <= STEPS; i++) {
+    const deg = (360 * i) / STEPS
+    const rad = (deg * Math.PI) / 180
+    const c = Math.abs(Math.cos(rad))
+    const sn = Math.abs(Math.sin(rad))
+    const scale = Math.min(1, w / (w * c + h * sn), h / (w * sn + h * c))
+    keyframes.push({ transformOrigin: '50% 50%', transform: `rotate(${direction * deg}deg) scale(${scale.toFixed(3)})` })
+  }
+  pet.getAnimations().forEach((a) => {
+    if (a.id === 'flip') a.cancel()
+  })
+  const anim = pet.animate(keyframes, { duration: durationMs, easing: 'ease-in-out' })
+  anim.id = 'flip'
+}
+
 function applyEffect(effect: PetEffect): void {
   if (effect.type === 'landed') {
     // Rơi đủ mạnh mới co giãn, chạm nhẹ thì thôi.
     if (effect.speed > 250) playOnce('squash')
   } else if (effect.type === 'talk') {
     playOnce('hop')
+  } else if (effect.type === 'flip') {
+    playFlip(effect.direction, effect.durationMs)
   } else if (effect.type === 'resetMouse') {
     ignoringMouse = true
     press = null

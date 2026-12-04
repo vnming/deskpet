@@ -143,6 +143,10 @@ export interface AppSettings {
   walkOnWindows: boolean
   /** Nhân vật tự nhảy lên cửa sổ gần đó (cần walkOnWindows). */
   autoClimb: boolean
+  /** Nhân vật thỉnh thoảng tự bay lên rồi hạ xuống. */
+  autoFly: boolean
+  /** Nhân vật thỉnh thoảng tự nhảy lên lộn một vòng. */
+  autoFlip: boolean
   /** Nhân vật tự đi (hoặc nhảy) sang màn hình kề bên khi có nhiều màn hình. */
   crossDisplays: boolean
 }
@@ -195,7 +199,7 @@ export interface LedgeStatus {
   neededHeadroom: number | null
 }
 
-export type PetVisualState = 'idle' | 'walk' | 'talk' | 'drag' | 'fall' | 'sleep' | 'jump'
+export type PetVisualState = 'idle' | 'walk' | 'talk' | 'drag' | 'fall' | 'sleep' | 'jump' | 'fly' | 'flip'
 
 /** Dữ liệu cửa sổ pet cần để vẽ. */
 export interface PetViewModel {

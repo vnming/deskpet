@@ -5,7 +5,7 @@ import type { PetInput } from '../shared/ipc'
 import { localDateKey } from '../shared/schedule'
 import { isMorning } from '../shared/speech'
 import type { AppConfig, AppSettings, BubbleCloseReason, Point } from '../shared/types'
-import type { Surface } from './behavior/PetBehavior'
+import type { Surface, Trick } from './behavior/PetBehavior'
 import { PetWindow, type PetWindowHooks, type SayOptions } from './PetWindow'
 import type { Size } from './petLayout'
 import type { ScreenService } from './ScreenService'
@@ -159,6 +159,10 @@ export class PetManager {
 
   bubbleClosed(webContentsId: number, id: number, reason: BubbleCloseReason): void {
     this.findByWebContentsId(webContentsId)?.onBubbleClosed(id, reason)
+  }
+
+  trick(characterId: string, trick: Trick): void {
+    this.pets.get(characterId)?.trick(trick)
   }
 
   previewScale(characterId: string, scale: number): void {

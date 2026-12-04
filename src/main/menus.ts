@@ -7,6 +7,8 @@ export interface AppActions {
   applySettings(patch: SettingsPatch): void
   setCharacterShown(id: string, shown: boolean): void
   updateCharacter(id: string, patch: CharacterPatch): void
+  /** Bảo một nhân vật bay hoặc nhào lộn ngay. */
+  petTrick(id: string, trick: 'fly' | 'flip'): void
   pomodoro(action: 'start' | 'stop' | 'skip'): void
   /** Trạng thái pomodoro để hiện trong menu, null = không chạy. */
   pomodoroStatus(): string | null
@@ -96,6 +98,8 @@ export function petContextMenuTemplate(
     { type: 'separator' },
     { label: 'Nhân vật hiện trên màn hình', submenu: characterSwitchItems(config, actions) },
     { label: 'Cỡ nhanh', submenu: scaleItems, enabled: character !== undefined },
+    { label: 'Bay lên', click: () => actions.petTrick(characterId, 'fly') },
+    { label: 'Nhào lộn', click: () => actions.petTrick(characterId, 'flip') },
     wanderItem(config.settings, actions),
     {
       label: 'Đứng trên cửa sổ khác',
